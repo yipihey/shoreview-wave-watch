@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shoreview wave watch</title>
+<meta name="claude:search" content="Unofficial, experimental coastal wave and overtopping outlook for the Shoreview Avenue shoreline in Pacifica, California, scored against the damaging storm of November 25, 2026. Shows a day-by-day table, charts of total water level, wave height and wave energy flux, storm surge and wind from the NOAA GFS-Wave and STOFS forecasts, buoy 46026 and San Francisco tide gauge, with sliders for beach slope, crest height and sea-level anomaly. A scientific dashboard with the runup and overtopping physics explained.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Plan: instrument-log look. One column, summary first, charts as wide plates, notes in a narrow measure. */
+:root{
+  --page:#f4f6f8; --surface:#ffffff; --ink:#14202b; --ink2:#566573; --line:#e1e6ea; --axis:#b9c2ca;
+  --accent:#0f5e8c; --s1:#257de0; --s2:#f47230; --s3:#00b894;
+  --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d;
+  --display:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --page:#0c1116; --surface:#161c22; --ink:#e9eef2; --ink2:#97a3ae; --line:#28313a; --axis:#44505b;
+  --accent:#6db6e6; --s1:#338ced; --s2:#e76624; --s3:#00a888;}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --page:#0c1116; --surface:#161c22; --ink:#e9eef2; --ink2:#97a3ae; --line:#28313a; --axis:#44505b;
+  --accent:#6db6e6; --s1:#338ced; --s2:#e76624; --s3:#00a888;}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 var(--display)}
+main{max-width:1040px;margin:0 auto;padding:20px 16px 64px;display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{text-wrap:balance;margin:0;font-weight:600;letter-spacing:-0.01em}
+h1{font-size:1.7rem;line-height:1.15} h2{font-size:1.2rem} h3{font-size:1rem}
+p{margin:0} a{color:var(--accent)}
+.num,td,th,.tip{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:.86em}
+.muted{color:var(--ink2)} .small{font-size:.86rem}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.prose{max-width:66ch;display:flex;flex-direction:column;gap:12px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-family:var(--mono);font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.stamp{font-family:var(--mono);font-size:.78rem;color:var(--ink2)}
+.stale{color:var(--ink);background:color-mix(in srgb,var(--warning) 22%,transparent);border-radius:6px;padding:2px 8px}
+</style>
+<header class="top">
+  <div class="eyebrow">Shoreview Ave, Pacifica · 37.64°N 122.49°W</div>
+  <h1>Shoreview wave watch</h1>
+  <p class="muted">Forecast surf and water level, scored against the storm of November 25, 2026.</p>
+  <div class="stamp" id="stamp">Loading forecast…</div>
+</header>
+
+<style>
+.notice{border:2px solid var(--critical)}
+.notice ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
+</style>
+<section class="panel stack notice" aria-label="Important notice">
+  <h2>Not a warning service. Do not use this page to decide whether you are safe.</h2>
+  <ul class="small">
+    <li>This is an unofficial, experimental hobby project by a neighbor. It is not affiliated with or endorsed by NOAA, the National Weather Service, USGS, the City of Pacifica or anyone's employer.</li>
+    <li>It can be wrong, late, or broken without notice. A low score is <b>not</b> an all-clear: waves can overtop, flood, damage property and injure people on days this page rates “Well below”.</li>
+    <li>For safety decisions use the <a href="https://www.weather.gov/mtr/">National Weather Service</a> and the <a href="https://www.cityofpacifica.org/">City of Pacifica</a>, and follow evacuation instructions. In an emergency call 911.</li>
+    <li>Provided as is, with no warranty. The author and contributors accept no responsibility or liability for any use of it. <a href="#disclaimer">Full disclaimer</a></li>
+  </ul>
+</section>
+
+<style>
+.verdict{border-left:6px solid var(--axis)}
+.verdict[data-s="good"]{border-left-color:var(--good)} .verdict[data-s="warning"]{border-left-color:var(--warning)}
+.verdict[data-s="serious"]{border-left-color:var(--serious)} .verdict[data-s="critical"]{border-left-color:var(--critical)}
+.verdict h2{font-size:1.3rem;line-height:1.25}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px 2px 8px;font-size:.82rem;font-weight:500;white-space:nowrap;border:1px solid var(--line)}
+.pill i{font-style:normal;font-size:.8em}
+.pill[data-s="good"]{background:color-mix(in srgb,var(--good) 14%,transparent)} .pill[data-s="good"] i{color:var(--good)}
+.pill[data-s="warning"]{background:color-mix(in srgb,var(--warning) 22%,transparent)} .pill[data-s="warning"] i{color:var(--warning)}
+.pill[data-s="serious"]{background:color-mix(in srgb,var(--serious) 24%,transparent)} .pill[data-s="serious"] i{color:var(--serious)}
+.pill[data-s="critical"]{background:color-mix(in srgb,var(--critical) 20%,transparent)} .pill[data-s="critical"] i{color:var(--critical)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:4px}
+.stat{border-top:1px solid var(--line);padding-top:8px}
+.stat b{display:block;font:500 1.35rem/1.2 var(--mono)}
+.stat span{font-size:.8rem;color:var(--ink2)}
+.watch{border-top:1px dashed var(--axis);padding-top:10px}
+</style>
+<section class="panel stack verdict" id="verdict" aria-live="polite">
+  <div class="eyebrow">Next 7 days</div>
+  <h2 id="v-head">Reading the forecast…</h2>
+  <p id="v-text" class="muted"></p>
+  <div class="stats" id="v-stats"></div>
+  <p class="watch small" id="v-watch" hidden></p>
+</section>
+
+<style>
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:.88rem}
+th{font-weight:500;color:var(--ink2);text-align:right;padding:6px 8px;border-bottom:1px solid var(--axis);font-size:.78rem;line-height:1.25;vertical-align:bottom}
+td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:.84rem;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+td:first-child{font-family:var(--display);font-weight:500}
+tr.far td{color:var(--ink2)} tr.sep td{border-bottom:none;font-family:var(--display);font-size:.78rem;color:var(--ink2);text-align:left;padding-top:12px}
+tr.today td:first-child::after{content:" · today";font-weight:400;color:var(--ink2)}
+</style>
+<section class="stack">
+  <h2>Day-by-day outlook</h2>
+  <p class="muted small">Each row is the hour of the day when waves reach highest on the shore. Times are Pacific. Heights are metres above NAVD88.</p>
+  <div class="panel scroll" style="padding:4px 8px"><table id="daytable">
+    <thead><tr><th>Day</th><th>Versus Nov 25</th><th>Peak total water level</th><th>Difference from Nov 25</th><th>Time of peak</th><th>Still water level</th><th>Wave height H<sub>s</sub></th><th>Period T<sub>p</sub></th><th>Runup R<sub>2%</sub></th><th>Max energy flux, % of Nov 25</th><th>Overtopping waves, % of Nov 25</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<style>
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.chart text{font-family:var(--mono);font-size:11px;fill:var(--ink2)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.82rem;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:16px;height:0;border-top:2px solid;display:inline-block}
+.legend i.dash{border-top-style:dashed}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--axis);border-radius:6px;padding:6px 8px;font:12px/1.45 var(--mono);box-shadow:0 2px 8px rgba(0,0,0,.15);white-space:nowrap;z-index:2}
+.tip b{font-weight:500} .tip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.seg{display:inline-flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden}
+.seg button{font:500 .82rem var(--display);padding:6px 12px;background:transparent;color:var(--ink);border:0;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+</style>
+<section class="stack">
+  <div class="row"><h2>Total water level</h2>
+    <div class="seg" role="group" aria-label="Chart range"><button type="button" id="r8" aria-pressed="true">8 days</button><button type="button" id="r16" aria-pressed="false">16 days</button></div></div>
+  <p class="muted small">Tide plus slow sea-level anomaly plus storm surge plus wave runup. Peaks that approach the dashed line are reaching as high as the waves did on November 25.</p>
+  <div class="panel stack"><div class="legend" id="lg-twl"></div><div class="chart" id="c-twl"></div></div>
+</section>
+
+<section class="stack">
+  <h2>Offshore waves at buoy 46026</h2>
+  <p class="muted small">Significant wave height from the GFS-Wave model, with the buoy's own measurements for the past few days so you can see how far the model is off.</p>
+  <div class="panel stack"><div class="legend" id="lg-hs"></div><div class="chart" id="c-hs"></div></div>
+  <h3>Wave energy flux</h3>
+  <div class="panel stack"><div class="legend" id="lg-p"></div><div class="chart" id="c-p"></div></div>
+</section>
+
+<style>
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+.ctl{display:flex;flex-direction:column;gap:4px}
+.ctl label{font-weight:500;font-size:.9rem;display:flex;justify-content:space-between;gap:8px}
+.ctl output{font-family:var(--mono);font-weight:400}
+.ctl input[type=range]{width:100%;accent-color:var(--accent)}
+.ctl small{color:var(--ink2);font-size:.8rem;line-height:1.4}
+button.link{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-size:.8rem;cursor:pointer;text-decoration:underline;text-align:left}
+</style>
+<section class="stack">
+  <h2>Wind and storm surge</h2>
+  <p class="muted small">Wind and air pressure raise or lower the sea on top of the tide. The surge line is NOAA's surge model at the San Francisco gauge and is already included in the total water level above. Wind is the National Weather Service forecast for Sharp Park.</p>
+  <div class="panel stack"><div class="legend" id="lg-sg"></div><div class="chart" id="c-sg"></div></div>
+  <div class="panel stack"><div class="legend" id="lg-wd"></div><div class="chart" id="c-wd"></div></div>
+</section>
+
+<section class="stack">
+  <h2>Assumptions you can change</h2>
+  <div class="panel controls">
+    <div class="ctl">
+      <span style="font-weight:500;font-size:.9rem">Wave data basis</span>
+      <div class="seg" role="group" aria-label="Wave data basis"><button type="button" id="b-model" aria-pressed="true">Model to model</button><button type="button" id="b-buoy" aria-pressed="false">Buoy-corrected</button></div>
+      <small id="basis-note">Compares the forecast with the same model's own account of Nov 25.</small>
+    </div>
+    <div class="ctl">
+      <label for="crest">Crest height relative to Nov 25 runup <output id="o-crest"></output></label>
+      <input type="range" id="crest" min="-1.5" max="1.5" step="0.05" value="0">
+      <small>The level a wave must pass to count as overtopping. At 0 it sits where the 2% runup reached at the Nov 25 peak. Raise it to represent a higher wall or sill.</small>
+    </div>
+    <div class="ctl">
+      <label for="beta">Beach slope β <output id="o-beta"></output></label>
+      <input type="range" id="beta" min="0.02" max="0.16" step="0.01" value="0.1">
+      <small>Foreshore slope in the runup formula. It changes absolute heights much more than the comparison.</small>
+    </div>
+    <div class="ctl">
+      <label for="resid">Slow sea-level anomaly <output id="o-resid"></output></label>
+      <input type="range" id="resid" min="-0.1" max="0.6" step="0.01" value="0.24">
+      <small id="resid-note"></small>
+      <button type="button" class="link" id="resid-auto">Reset to the last 3 days' measured value</button>
+    </div>
+  </div>
+</section>
+
+<style>
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.fact{border-top:2px solid var(--accent);padding-top:8px}
+.fact b{display:block;font:500 1.15rem/1.3 var(--mono)}
+.fact span{font-size:.84rem;color:var(--ink2)}
+</style>
+<section class="stack">
+  <h2>What happened on November 25</h2>
+  <div class="panel facts" id="facts"></div>
+  <div class="panel stack"><div class="legend" id="lg-ref"></div><div class="chart" id="c-ref"></div></div>
+  <div class="panel stack"><div class="legend" id="lg-refhs"></div><div class="chart" id="c-refhs"></div></div>
+  <div class="prose">
+    <p>Three things lined up within the same hour. A king tide peaked at 10:48 am. The ocean was already standing about a third of a metre above the astronomical tide and had been for days, which is the signature of a slow coastal sea-level anomaly rather than a passing storm surge. And a long-period west swell had built to between 5.5 and 6 m at the buoy by 9 am and stayed there into the afternoon.</p>
+    <p>The wind at the buoy does not show a gale during the damage. It blew 10 to 12 m/s from the south-southeast the evening before, gusting to 14 m/s, and had dropped to about 6 m/s from the east by high tide. The earlier southerly built a 2 m wind sea and probably added a little setup, but the swell and the water level did the work.</p>
+  </div>
+</section>
+
+<style>
+.fut{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:760px){.fut{grid-template-columns:minmax(0,1fr)}}
+.fut figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.fut img{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}
+.sw{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:6px;font-weight:400}
+.slrt td:nth-child(2){font-family:var(--display)}
+.slrt{min-width:0;font-size:.86rem}
+.slrt td,.slrt th{padding:5px 8px}
+</style>
+<section class="stack">
+  <h2>Longer term: sea-level rise and the bluff</h2>
+  <p class="muted small">From the USGS Coastal Storm Modeling System (CoSMoS v3.1, Central California), read off the layers for Sharp Park. Not part of the daily forecast.</p>
+  <div class="fut">
+    <figure>
+      <img src="cosmos_shoreview.jpg" alt="Map of Sharp Park from 5th Avenue to Santa Maria Avenue. Projected cliff-edge bands run north–south through the Shoreview Avenue block, moving inland with each sea-level-rise scenario. Flooding is confined to the beach." loading="lazy">
+      <figcaption class="small muted legend" style="display:flex;flex-wrap:wrap;gap:4px 14px">
+        <span><b class="sw" style="background:rgb(30,110,200)"></b>Flooding, 1 m rise + 100-year storm</span>
+        <span>Projected cliff edge if armoring is not kept up:</span>
+        <span><b class="sw" style="background:rgb(250,190,60)"></b>0.25 m</span>
+        <span><b class="sw" style="background:rgb(240,120,40)"></b>0.5 m</span>
+        <span><b class="sw" style="background:rgb(200,30,30)"></b>1 m</span>
+        <span><b class="sw" style="background:rgb(110,0,40)"></b>2 m</span>
+        <span><b class="sw" style="border:2px solid #282828;background:transparent"></b>3 m</span>
+      </figcaption>
+    </figure>
+    <div class="prose small">
+      <p><b>Erosion is the hazard CoSMoS sees here.</b> If the revetment is not maintained, the projected cliff edge reaches the Shoreview Avenue roadway with 0.25 m of sea-level rise. It moves about 30 m further inland at 0.5 m, about 60 m at 1 m and about 100 m at 2 m, measured from the street. The bands are the 95% range of a four-model ensemble, starting from the 2016 cliff edge. If the armoring is maintained, CoSMoS projects no retreat, because it treats armoring as 100% effective. That is an idealisation, and November showed the seawall can be breached.</p>
+      <p><b>Its flood maps leave the block dry</b> in every scenario, even 5 m of rise with a 100-year storm. The water stays on the beach and the face of the revetment. Those maps show where still water and wave setup reach on the ground surface. They do not model waves hitting houses on top of the bluff, which is what damaged homes on the block on Nov 25. So CoSMoS cannot say how often a Nov 25 will recur. The physics on this page can give a rough answer.</p>
+      <p><b>Sea-level rise multiplies overtopping.</b> In this page's model, rise adds directly to the still water level, and the Rayleigh tail is steep in freeboard:</p>
+      <div class="scroll"><table class="slrt" id="slr-table"><thead><tr><th>Sea-level rise</th><th>When (state guidance)</th><th>Nov 25 repeated, overtopping ×</th></tr></thead><tbody></tbody></table></div>
+      <p id="slr-note"></p>
+      <p class="muted">Rise amounts are the California Ocean Protection Council's 2024 statewide scenario values, relative to 2000. Its appendix lists site-specific values for the San Francisco gauge. Holding the crest fixed and the beach unchanged is an assumption: real beaches narrow as the sea rises, which would make these factors larger.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.eq{font-family:var(--mono);font-size:.9rem;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:nowrap}
+</style>
+<section class="stack">
+  <h2>How the score is built</h2>
+  <div class="prose">
+    <h3>Energy flux</h3>
+    <p>In deep water the group velocity is c<sub>g</sub> = gT/4π and the energy density is ρgH<sub>s</sub>²/16, so the power crossing a metre of wave crest is</p>
+    <div class="eq">P = ρg² H<sub>s</sub>² T<sub>e</sub> / 64π ≈ 0.49 H<sub>s</sub>² T<sub>e</sub> kW/m</div>
+    <p>with T<sub>e</sub> the energy period, the m<sub>−1</sub>/m<sub>0</sub> moment of the spectrum. The model bulletin gives each swell train's height and peak period, so the page sums 0.9 T<sub>p</sub> H² over the trains. That 0.9 is a standard approximation for swell, not a measurement.</p>
+    <h3>Runup</h3>
+    <p>Flux tells you how hard the ocean is working. It does not tell you how high the water climbs. Field data collapse well onto the Stockdon scaling, where the level exceeded by 2% of waves is</p>
+    <div class="eq">R<sub>2%</sub> = 1.1 [ 0.35 β √(H<sub>0</sub>L<sub>0</sub>) + ½ √( H<sub>0</sub>L<sub>0</sub> (0.563 β² + 0.004) ) ],  L<sub>0</sub> = gT²/2π</div>
+    <p>The first term is wave setup, the second is swash, and the constant 0.004 is infragravity motion that survives even on a flat beach. Since √(H<sub>0</sub>L<sub>0</sub>) goes as H<sup>½</sup>T, runup is linear in period and only square-root in height. A 3 m swell at 20 s climbs as high as a 5.4 m sea at 15 s while carrying under half the power. That is why long-period days are the dangerous ones here.</p>
+    <h3>Total water level</h3>
+    <p>Runup rides on the still water level, so the quantity compared with Nov 25 is</p>
+    <div class="eq">TWL = astronomical tide + slow anomaly + storm surge + R<sub>2%</sub></div>
+    <p>The gauge reading minus the predicted tide holds everything the tide tables leave out. The page splits it in two. Storm surge is the part driven by wind and air pressure, taken hour by hour from NOAA's STOFS surge model. The slow anomaly is what remains: the downwelling coastal Kelvin wave and warm-water steric height. It moves over weeks, so the forecast carries forward its mean over the last three days. On Nov 25 the surge model shows weather lowering the sea slightly at high tide, under high pressure and light wind, so that day's anomaly was almost entirely oceanic.</p>
+    <h3>Overtopping as a tail probability</h3>
+    <p>Overtopping is an extreme-value problem. Individual runup maxima are close to Rayleigh distributed, so the fraction of waves that climb past a crest with freeboard R<sub>c</sub> above still water is</p>
+    <div class="eq">p = exp[ −ln 50 · (R<sub>c</sub> / R<sub>2%</sub>)² ],  N = 3600 / T<sub>m</sub> · p waves per hour</div>
+    <p>This is Gaussian in the freeboard. Near the threshold, 30 cm of water level changes the count by about a factor of two, and by more the further the crest sits above the runup. The same 30 cm of wave height changes it far less. Engineering discharge formulas of the EurOtop family have the same character, q ∝ √(gH³) exp[−(b R<sub>c</sub>/H)<sup>c</sup>]. The last column of the table sums N over each day and divides by the same sum for Nov 25. The labels are cut at 5%, 50% and 100% of that.</p>
+  </div>
+</section>
+
+<section class="stack">
+  <h2>What is measured, modelled and assumed</h2>
+  <div class="prose small" id="caveats">
+    <p><b>Measured.</b> Water level at the San Francisco gauge (NOAA 9414290), 20 km away inside the Golden Gate. Waves and wind at NDBC buoy 46026, 30 km west-northwest of Pacifica in 53 m of water.</p>
+    <p><b>Modelled.</b> Forecast waves are NOAA GFS-Wave (WAVEWATCH III) output at the buoy's position. The Nov 25 reference in the default basis is the same model's first six hours from each run that day, so both sides of the comparison share the model's biases. <span id="bias-text"></span> Skill drops quickly after day 5, and rows beyond day 7 are there to flag swells worth watching, not to be believed in detail.</p>
+    <p><b>Assumed.</b> The runup formula was fitted to natural sandy beaches. This shore has a revetment and a seawall, so the absolute runup heights are rough and only the comparison with Nov 25 should be trusted. No refraction or shoaling between the buoy and the beach is computed, so a swell from a different direction than Nov 25's 265° will be misjudged somewhat. The crest height is calibrated to the event, not surveyed. Rayleigh statistics are a convention, not a proven law for this site.</p>
+    <p><b>Storm surge.</b> The surge model covers about 7 days. Beyond that the forecast assumes none. Its values are for the San Francisco gauge inside the Golden Gate, and surge on the open coast at Pacifica can differ by several centimetres. The wind chart is for context only: wind's effect on waves comes through the wave model and its effect on water level through the surge model.</p>
+    <p><b>Not included.</b> Beach level. If the sand in front of the wall is lower than it was in November, the same water level does more damage. Also wind-blown spray and overtopping carried inland by onshore wind, and harbor-style seiching.</p>
+    <p class="muted" id="sources">Data: NOAA GFS-Wave point bulletins from the NOAA Open Data archive; NDBC station 46026; NOAA CO-OPS station 9414290; NOAA STOFS-2D-Global surge model; National Weather Service gridded forecast. Long-term section: USGS CoSMoS v3.1 flood and cliff-retreat projections (doi:10.5066/P9NUO62B), via Point Blue's <a href="https://ourcoastourfuture.org/hazard-map/">Our Coast, Our Future</a>; California Ocean Protection Council Sea Level Rise Guidance (2024); map © OpenStreetMap contributors. All times Pacific.</p>
+  </div>
+</section>
+
+<section class="stack" id="disclaimer">
+  <h2>Disclaimer</h2>
+  <div class="prose small">
+    <p>Shoreview wave watch is provided for general information and education only. It is not a forecast or warning issued by any agency, and it is not engineering, safety, insurance, real-estate, legal or other professional advice.</p>
+    <p>The calculations are simplified and have been calibrated to a single event, November 25, 2026. They have not been validated for this shoreline, reviewed by a coastal engineer, or tested on any particular property. The underlying public data may be missing, delayed or wrong, and the automatic updates may fail.</p>
+    <p>The page and its code are provided “as is” and “as available”, without warranty of any kind, express or implied, including accuracy, completeness, timeliness and fitness for a particular purpose. To the fullest extent permitted by law, the author and contributors are not liable for any injury, loss, damage or cost arising from the use of, or reliance on, this page, its data or its code, or from its being unavailable. You use it at your own risk.</p>
+    <p>Anyone running a copy is responsible for that copy. Please keep this notice with it.</p>
+  </div>
+</section>
+
+</main>
+<script src="core.js"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const TZ="America/Los_Angeles";
+const fDay=new Intl.DateTimeFormat("en-US",{timeZone:TZ,weekday:"short",month:"short",day:"numeric"});
+const fDayS=new Intl.DateTimeFormat("en-US",{timeZone:TZ,month:"short",day:"numeric"});
+const fTime=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",minute:"2-digit"});
+const fHour=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hour12:false});
+const fKey=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"});
+const fFull=new Intl.DateTimeFormat("en-US",{timeZone:TZ,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+const sgn=(v,d)=>(v>=0?"+":"\u2212")+Math.abs(v).toFixed(d);
+const pct=r=>r>=10?Math.round(r)+"×":r>=0.995?(r).toFixed(1)+"×":r>=0.01?Math.round(r*100)+"%":r>0.001?"<1%":"0%";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+
+let DATA=null,REF=null,R=null,range=8;
+const opts={beta:0.1,basis:"model",resid:null,crestOffset:0};
+try{const s=JSON.parse(localStorage.getItem("ww-opts")||"null");if(s)Object.assign(opts,s);}catch(e){}
+function save(){try{localStorage.setItem("ww-opts",JSON.stringify(opts));}catch(e){}}
+
+/* ---------- generic time-series chart ---------- */
+function chart(el,lg,cfg){
+  const W=Math.max(320,el.clientWidth||700),H=W<520?250:290,m={l:40,r:12,t:24,b:26};
+  const x0=cfg.x0,x1=cfg.x1;
+  let ymin=cfg.ymin,ymax=-Infinity;
+  for(const s of cfg.series)for(const p of s.pts)if(p[0]>=x0&&p[0]<=x1){if(p[1]>ymax)ymax=p[1];if(ymin==null||p[1]<ymin)ymin=p[1];}
+  for(const h of cfg.hlines||[])if(h.v>ymax)ymax=h.v;
+  if(!isFinite(ymax)){el.innerHTML='<p class="muted small">No data in this range.</p>';return;}
+  if(cfg.ymin==null)ymin=Math.floor(ymin);
+  const step=cfg.step||((ymax-ymin)>6?2:(ymax-ymin)>3?1:0.5);
+  ymax=Math.ceil((ymax+step*0.15)/step)*step;
+  const X=t=>m.l+(t-x0)/(x1-x0)*(W-m.l-m.r), Y=v=>m.t+(1-(v-ymin)/(ymax-ymin))*(H-m.t-m.b);
+  let g="";
+  for(let v=ymin;v<=ymax+1e-9;v+=step){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${+v.toFixed(1)}</text>`;}
+  // day ticks at Pacific midnight
+  const nd=(x1-x0)/864e5, every=Math.ceil(nd/(W<520?5:9));let k=0;
+  for(let t=Math.ceil(x0/36e5)*36e5;t<=x1;t+=36e5){ if(fHour.format(t)%24===0){ g+=`<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--line)"/>`; if(k++%every===0&&X(t)<W-m.r-30)g+=`<text x="${X(t)+3}" y="${H-8}">${fDayS.format(t+36e5)}</text>`; } }
+  g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${H-m.b}" y2="${H-m.b}" stroke="var(--axis)"/>`;
+  g+=`<text x="4" y="11">${esc(cfg.unit)}</text>`;
+  if(cfg.now&&cfg.now>x0&&cfg.now<x1){g+=`<line x1="${X(cfg.now)}" x2="${X(cfg.now)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--axis)" stroke-dasharray="2 3"/><text x="${X(cfg.now)+4}" y="${m.t+10}">now</text>`;}
+  for(const h of cfg.hlines||[]){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(h.v)}" y2="${Y(h.v)}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="${h.dash||"6 4"}" opacity="${h.op||.8}"/><text x="${W-m.r-4}" y="${Y(h.v)-5}" text-anchor="end" style="fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round">${esc(h.label)}</text>`;}
+  for(const s of cfg.series){
+    let d="",last=null;
+    for(const p of s.pts){ if(p[0]<x0||p[0]>x1)continue; const brk=last==null||p[0]-last>3.5*36e5; d+=(brk?"M":"L")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1); last=p[0]; }
+    g+=`<path d="${d}" fill="none" stroke="var(${s.color})" stroke-width="${s.w||2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  g+=`<g class="hov" visibility="hidden"><line y1="${m.t}" y2="${H-m.b}" stroke="var(--ink2)"/>${cfg.series.map(s=>`<circle r="4" fill="var(${s.color})" stroke="var(--surface)" stroke-width="2"/>`).join("")}</g>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(cfg.label)}">${g}</svg><div class="tip" hidden></div>`;
+  lg.innerHTML=cfg.series.map(s=>`<span><i style="border-color:var(${s.color})"></i>${esc(s.name)}</span>`).join("")+(cfg.hlines||[]).map(h=>`<span><i class="dash" style="border-color:var(--ink)"></i>${esc(h.legend||h.label)}</span>`).join("");
+  const svg=el.querySelector("svg"),hov=svg.querySelector(".hov"),tip=el.querySelector(".tip");
+  const near=(pts,t)=>{let b=null,bd=2.1*36e5;for(const p of pts){const dd=Math.abs(p[0]-t);if(dd<bd){bd=dd;b=p;}}return b;};
+  function move(ev){
+    const r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*W;
+    if(px<m.l||px>W-m.r){leave();return;}
+    const t=Math.round((x0+(px-m.l)/(W-m.l-m.r)*(x1-x0))/36e5)*36e5;
+    let html=`<b>${fFull.format(t)}</b>`,any=false;const cs=hov.querySelectorAll("circle");
+    cfg.series.forEach((s,i)=>{const p=near(s.pts,t);if(p){any=true;cs[i].setAttribute("cx",X(t));cs[i].setAttribute("cy",Y(p[1]));cs[i].setAttribute("visibility","inherit");html+=`<br><i style="background:var(${s.color})"></i>${esc(s.short||s.name)} ${p[1].toFixed(cfg.dec==null?2:cfg.dec)} ${esc(cfg.unit)}`;}else cs[i].setAttribute("visibility","hidden");});
+    if(!any){leave();return;}
+    if(cfg.extra)html+=cfg.extra(t);
+    hov.querySelector("line").setAttribute("x1",X(t));hov.querySelector("line").setAttribute("x2",X(t));
+    hov.setAttribute("visibility","visible");tip.hidden=false;tip.innerHTML=html;
+    const cw=el.clientWidth,tw=tip.offsetWidth,sx=X(t)/W*cw;
+    tip.style.left=Math.max(0,Math.min(cw-tw,sx+(sx>cw/2?-tw-12:12)))+"px";tip.style.top="4px";
+  }
+  function leave(){hov.setAttribute("visibility","hidden");tip.hidden=true;}
+  svg.addEventListener("pointermove",move);svg.addEventListener("pointerdown",move);svg.addEventListener("pointerleave",leave);
+}
+
+/* ---------- render ---------- */
+function render(){
+  R=WW.build(DATA,REF,opts);
+  const now=Date.now(),rp=R.refPeak,todayKey=fKey.format(now);
+  const ds=WW.days(R.rows,R,now-36*36e5).filter(d=>d.key>=todayKey&&d.hours>=6||d.key===todayKey);
+  ds.forEach(d=>{d.status=st(d.ratio);});
+  const week=ds.slice(0,7),far=ds.slice(7);
+  const ahead=WW.days(R.rows.filter(r=>r.t>=now-36e5),R,0).slice(0,7);ahead.forEach(d=>{d.status=st(d.ratio);});
+
+  // stamp
+  const age=(now-Date.parse(DATA.generated))/36e5;
+  $("stamp").innerHTML=`GFS-Wave run ${esc(DATA.cycle.slice(0,13).replace("T"," "))}Z · data pulled ${fFull.format(Date.parse(DATA.generated))} PT`+(DATA.surge?` · surge run ${esc(DATA.surge.cycle.slice(0,13).replace("T"," "))}Z`:"")+(age>14?` · <span class="stale">${Math.round(age)} h old. The automatic update may have stopped, so do not rely on this page</span>`:"");
+
+  // verdict
+  const top=ahead.reduce((a,b)=>b.ratio>a.ratio?b:a,ahead[0]);
+  const v=$("verdict");v.dataset.s=top.status.key;
+  const when=`${fDay.format(top.peak.t)} around ${fTime.format(top.peak.t)}`;
+  const heads={good:"Model shows nothing close to November 25 in the next 7 days",warning:"Elevated surf this week, well short of November 25",serious:"Conditions approaching November 25 are forecast",critical:"Model run exceeds November 25"};
+  $("v-head").innerHTML=`<span class="pill" data-s="${top.status.key}"><i>${top.status.icon}</i>${top.status.label}</span> ${heads[top.status.key]}`;
+  $("v-text").textContent=`The highest reach is ${when}: ${top.peak.Hs.toFixed(1)} m waves at ${top.peak.Tp.toFixed(0)} s on a ${top.peak.swl.toFixed(2)} m water level. Total water level peaks ${Math.abs(top.dTwl).toFixed(2)} m ${top.dTwl<0?"below":"above"} the November 25 peak.`;
+  let wkP=0;for(const d of ahead)wkP=Math.max(wkP,d.Pmax);
+  $("v-stats").innerHTML=[
+    [sgn(top.dTwl,2)+" m","peak total water level vs Nov 25"],
+    [pct(top.ratio),"overtopping waves vs Nov 25, worst day ahead"],
+    [Math.round(100*top.peak.R2/rp.R2)+"%","runup height vs Nov 25, same hour"],
+    [Math.round(100*wkP/R.refPmax)+"%","largest wave energy flux this week vs Nov 25"]
+  ].map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
+  const w=far.filter(d=>d.ratio>=0.05).sort((a,b)=>b.ratio-a.ratio)[0];
+  const vw=$("v-watch");
+  if(w){vw.hidden=false;vw.innerHTML=`<span class="pill" data-s="${w.status.key}"><i>${w.status.icon}</i>${w.status.label}</span> <b>Beyond day 7:</b> the model shows ${w.peak.Hs.toFixed(1)} m at ${w.peak.Tp.toFixed(0)} s on ${fDay.format(w.peak.t)}, reaching ${sgn(w.dTwl,2)} m relative to Nov 25. That far out the timing and size are unreliable. Check again as it gets closer.`;}
+  else vw.hidden=true;
+
+  // table
+  const row=(d,cls)=>`<tr class="${cls}"><td>${fDay.format(d.peak.t)}</td><td><span class="pill" data-s="${d.status.key}"><i>${d.status.icon}</i>${d.status.label}</span></td><td>${d.peak.twl.toFixed(2)} m</td><td>${sgn(d.dTwl,2)} m</td><td>${fTime.format(d.peak.t)}</td><td>${d.peak.swl.toFixed(2)} m</td><td>${d.peak.Hs.toFixed(1)} m</td><td>${d.peak.Tp.toFixed(0)} s</td><td>${d.peak.R2.toFixed(2)} m</td><td>${Math.round(100*d.Pmax/R.refPmax)}%</td><td>${pct(d.ratio)}</td></tr>`;
+  $("daytable").tBodies[0].innerHTML=`<tr class="ref"><td>Nov 25 (reference)</td><td class="muted">baseline</td><td>${rp.twl.toFixed(2)} m</td><td>0.00 m</td><td>${fTime.format(rp.t)}</td><td>${rp.swl.toFixed(2)} m</td><td>${rp.Hs.toFixed(1)} m</td><td>${rp.Tp.toFixed(0)} s</td><td>${rp.R2.toFixed(2)} m</td><td>100%</td><td>100%</td></tr>`
+    +week.map(d=>row(d,d.key===todayKey?"today":"")).join("")
+    +(far.length?`<tr class="sep"><td colspan="11">Beyond day 7. Low confidence, shown to flag swells worth watching.</td></tr>`+far.map(d=>row(d,"far")).join(""):"");
+
+  // charts
+  const x0=now-2*864e5,x1=now+range*864e5;
+  const byT=new Map(R.rows.map(r=>[r.t,r]));
+  const hl=[{v:rp.twl,label:`Nov 25 peak ${rp.twl.toFixed(2)} m`,legend:"Nov 25 peak total water level"}];
+  if(Math.abs(opts.crestOffset)>0.001)hl.push({v:R.zc,label:`crest ${R.zc.toFixed(2)} m`,legend:"Crest height",dash:"2 3"});
+  chart($("c-twl"),$("lg-twl"),{label:"Total water level forecast compared with November 25",unit:"m",x0,x1,now,hlines:hl,ymin:-1,step:1,
+    series:[{name:"Total water level (tide + anomaly + surge + runup)",short:"Total",color:"--s1",pts:R.rows.map(r=>[r.t,r.twl])},{name:"Still water level (tide + anomaly + surge)",short:"Still water",color:"--s2",pts:R.rows.map(r=>[r.t,r.swl])}],
+    extra:t=>{const r=byT.get(t);return r?`<br>${r.Hs.toFixed(1)} m @ ${r.Tp.toFixed(0)} s, runup ${r.R2.toFixed(2)} m`+(r.surge!=null&&!r.obsLevel?`<br>includes surge ${sgn(r.surge,2)} m`:""):"";}});
+  const scaled=R.scale!==1;
+  chart($("c-hs"),$("lg-hs"),{label:"Significant wave height, model and buoy",unit:"m",x0:now-5*864e5,x1,now,ymin:0,
+    hlines:[{v:R.refHmax,label:`Nov 25 max ${R.refHmax.toFixed(1)} m`,legend:scaled?"Nov 25 maximum, buoy":"Nov 25 maximum in the model"}],
+    series:[{name:scaled?`GFS-Wave × ${R.scale.toFixed(2)}`:"GFS-Wave model",short:"Model",color:"--s1",pts:R.rows.map(r=>[r.t,r.Hs])},{name:"Buoy 46026 measured",short:"Buoy",color:"--s2",w:1.5,pts:R.buoyNow.map(r=>[r.t,r.Hs])}],
+    extra:t=>{const r=byT.get(t);return r?`<br>T<sub>p</sub> ${r.Tp.toFixed(0)} s from ${Math.round(r.dir)}°`:"";}});
+  chart($("c-p"),$("lg-p"),{label:"Wave energy flux forecast",unit:"kW/m",dec:0,x0:now-5*864e5,x1,now,ymin:0,step:R.refPmax>200?100:50,
+    hlines:[{v:R.refPmax,label:`Nov 25 max ${Math.round(R.refPmax)} kW/m`,legend:"Nov 25 maximum"}],
+    series:[{name:"Energy flux per metre of crest",short:"Flux",color:"--s1",pts:R.rows.map(r=>[r.t,r.P])}]});
+  const wf=DATA.wind_fc||[],wmap=new Map(wf.map(w=>[Date.parse(w.t),w]));
+  const compass=d=>d==null?"":["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(d/22.5)%16];
+  chart($("c-sg"),$("lg-sg"),{label:"Forecast storm surge from wind and pressure",unit:"m",x0,x1:now+8*864e5,now,ymin:-0.3,step:0.1,
+    series:[{name:"Storm surge from wind and pressure (STOFS model)",short:"Surge",color:"--s1",pts:R.surgeSeries}]});
+  chart($("c-wd"),$("lg-wd"),{label:"Forecast wind speed and gusts at Sharp Park",unit:"m/s",dec:1,x0,x1:now+8*864e5,now,ymin:0,step:5,
+    series:[{name:"Wind speed",short:"Wind",color:"--s1",pts:wf.map(w=>[Date.parse(w.t),w.spd])},{name:"Gusts",short:"Gust",color:"--s2",w:1.5,pts:wf.filter(w=>w.gst!=null).map(w=>[Date.parse(w.t),w.gst])}],
+    extra:t=>{const w=wmap.get(t);return w&&w.dir!=null?`<br>from ${compass(w.dir)} (${Math.round(w.spd*2.237)} mph)`:"";}});
+  const rx0=Date.parse("2026-11-23T08:00Z"),rx1=Date.parse("2026-11-28T08:00Z");
+  chart($("c-ref"),$("lg-ref"),{label:"Total water level around November 25",unit:"m",x0:rx0,x1:rx1,ymin:-1,step:1,
+    hlines:[{v:rp.twl,label:`peak ${rp.twl.toFixed(2)} m, ${fTime.format(rp.t)} Nov 25`,legend:"Peak"}],
+    series:[{name:"Total water level, same method",short:"Total",color:"--s1",pts:R.refRows.map(r=>[r.t,r.twl])},{name:"Measured water level, San Francisco",short:"Measured level",color:"--s2",pts:R.refRows.map(r=>[r.t,r.swl])},{name:"Predicted tide alone",short:"Predicted tide",color:"--s3",w:1.5,pts:REF.tide.pred.map(p=>[Date.parse(p.t),p.v])}]});
+  chart($("c-refhs"),$("lg-refhs"),{label:"Wave height around November 25, model and buoy",unit:"m",x0:rx0,x1:rx1,ymin:0,
+    series:[{name:"GFS-Wave model at the buoy",short:"Model",color:"--s1",pts:R.refModel.map(r=>[r.t,r.Hs])},{name:"Buoy 46026 measured",short:"Buoy",color:"--s2",w:1.5,pts:R.refBuoy.map(r=>[r.t,r.Hs])}]});
+
+  // facts
+  const oh=(REF.tide.obs_hilo||[]).filter(h=>Date.parse(h.t)>=WW.REF_T0&&Date.parse(h.t)<WW.REF_T1).sort((a,b)=>b.v-a.v)[0];
+  const ph=REF.tide.hilo.filter(h=>h.type==="H"&&Date.parse(h.t)>=WW.REF_T0&&Date.parse(h.t)<WW.REF_T1).sort((a,b)=>b.v-a.v)[0];
+  const at=(a,t)=>a.reduce((p,c)=>Math.abs(c.t-t)<Math.abs(p.t-t)?c:p,a[0]);
+  const bmax=at(R.refBuoy,rp.t),mmax=at(R.refModel,rp.t);
+  $("facts").innerHTML=[
+    [`${oh.v.toFixed(2)} m`,`measured high water at ${fTime.format(Date.parse(oh.t))}, against ${ph.v.toFixed(2)} m predicted`],
+    [`${sgn(oh.v-ph.v,2)} m`,`sea-level anomaly at high tide.`+(R.surgeRefPeak!=null?` The surge model puts weather at ${sgn(R.surgeRefPeak,2)} m, so the ocean itself was about ${sgn(oh.v-ph.v-R.surgeRefPeak,2)} m high`:` It averaged ${sgn(R.residRef,2)} m all day`)],
+    [`${bmax.Hs.toFixed(1)} m @ ${bmax.Tp.toFixed(0)} s`,`waves measured at the buoy at high tide, ${fTime.format(bmax.t)}`],
+    [`${mmax.Hs.toFixed(1)} m @ ${mmax.Tp.toFixed(0)} s`,`what the model had at the same place and time. It ran about ${Math.round((1-1/R.biasRef)*100)}% low that day`]
+  ].map(f=>`<div class="fact"><b>${f[0]}</b><span>${f[1]}</span></div>`).join("");
+
+  // controls
+  $("o-crest").textContent=sgn(opts.crestOffset,2)+" m";$("crest").value=opts.crestOffset;
+  $("o-beta").textContent=opts.beta.toFixed(2);$("beta").value=opts.beta;
+  $("o-resid").textContent=sgn(R.resid,2)+" m";$("resid").value=R.resid;
+  $("resid-note").textContent=`The ocean's own offset, with modelled storm surge removed. Last 3 days: ${sgn(R.residAuto,2)} m.`+(R.slowRef!=null?` On Nov 25 it was ${sgn(R.slowRef,2)} m.`:"")+` Forecast storm surge is added on top, hour by hour.`;
+  $("resid-auto").hidden=opts.slow==null;
+  $("b-model").setAttribute("aria-pressed",opts.basis==="model");$("b-buoy").setAttribute("aria-pressed",opts.basis==="buoy");
+  $("basis-note").textContent=opts.basis==="model"?"Compares the forecast with the same model's own account of Nov 25.":`Uses the buoy's Nov 25 measurements and multiplies forecast heights by ${R.biasNow.toFixed(2)}, the buoy-to-model ratio in large seas (3.5 m or more at the buoy) over the last 5 days.`;
+  // sea-level rise: overtopping of a repeat of Nov 25, and break-even rise for the worst day ahead
+  const Nsum=(rows,d)=>rows.reduce((s,r)=>s+3600/(0.75*r.Tp)*WW.overtopFraction(R.zc-(r.swl+d),r.R2),0);
+  const slr=[[0.15,"2050, low"],[0.24,"2050, intermediate"],[0.37,"2050, high"],[0.49,"2100, intermediate-low"],[0.94,"2100, intermediate"],[1.49,"2100, intermediate-high"],[2.01,"2100, high"]];
+  $("slr-table").tBodies[0].innerHTML=slr.map(([d,w])=>`<tr><td>+${d.toFixed(2)} m</td><td>${w}</td><td>${(Nsum(R.refDay,d)/R.refN).toFixed(1)}×</td></tr>`).join("");
+  if(top){const rs=R.rows.filter(r=>fKey.format(r.t)===top.key);let lo=0,hi=3;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(Nsum(rs,m)<R.refN)lo=m;else hi=m;}
+    $("slr-note").textContent=`The worst day in the next week, ${fDay.format(top.peak.t)}, scores ${pct(top.ratio)} of Nov 25 today. With about ${lo.toFixed(2)} m more sea level, the same swell and tide would match Nov 25.`;}
+  $("bias-text").textContent=`The model reads low, and more so in big seas. With 3.5 m or more at the buoy, measured heights were ${R.biasRef.toFixed(2)} times the model's on Nov 25 and ${R.biasNow.toFixed(2)} times over the last 5 days (${R.biasAll.toFixed(2)} across all hours). Periods agree to within a second. The default comparison relies on that ratio being the same for the next storm as it was on Nov 25.`;
+}
+function st(r){ // labels cut at 5%, 50%, 100% of Nov 25 overtopping
+  if(r>=1)return{key:"critical",label:"Exceeds Nov 25",icon:"\u25B2"};
+  if(r>=0.5)return{key:"serious",label:"Comparable",icon:"\u25C6"};
+  if(r>=0.05)return{key:"warning",label:"Elevated",icon:"\u25CF"};
+  return{key:"good",label:"Well below",icon:"\u2713"};
+}
+
+function bind(){
+  $("crest").addEventListener("input",e=>{opts.crestOffset=+e.target.value;save();render();});
+  $("beta").addEventListener("input",e=>{opts.beta=+e.target.value;save();render();});
+  $("resid").addEventListener("input",e=>{opts.slow=+e.target.value;save();render();});
+  $("resid-auto").addEventListener("click",()=>{opts.slow=null;save();render();});
+  $("b-model").addEventListener("click",()=>{opts.basis="model";save();render();});
+  $("b-buoy").addEventListener("click",()=>{opts.basis="buoy";save();render();});
+  $("r8").addEventListener("click",()=>{range=8;$("r8").setAttribute("aria-pressed",true);$("r16").setAttribute("aria-pressed",false);render();});
+  $("r16").addEventListener("click",()=>{range=16;$("r16").setAttribute("aria-pressed",true);$("r8").setAttribute("aria-pressed",false);render();});
+  let to;addEventListener("resize",()=>{clearTimeout(to);to=setTimeout(render,150);});
+}
+Promise.all([fetch("data.json").then(r=>r.json()),fetch("reference.json").then(r=>r.json())]).then(([d,r])=>{DATA=d;REF=r;bind();render();})
+  .catch(e=>{$("stamp").textContent="Could not load the forecast data ("+e.message+"). Try reloading the page.";$("v-head").textContent="Forecast unavailable";});
+})();
+</script>
+</body>
+</html>

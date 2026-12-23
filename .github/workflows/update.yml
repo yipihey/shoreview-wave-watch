@@ -1,0 +1,53 @@
+name: Update and deploy
+on:
+  schedule:
+    # GFS-Wave runs (00, 06, 12, 18 UTC) reach the archive roughly 5-6 hours later
+    - cron: "17 0,6,12,18 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install netCDF4
+      - name: Fetch NOAA data
+        id: fetch
+        continue-on-error: true   # still deploy the page; it marks old data as stale
+        run: python update.py forecast data.json
+      - name: Save the data
+        if: steps.fetch.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git diff --cached --quiet || git commit -m "Update data"
+          git pull --rebase && git push
+      - name: Collect the page files
+        run: |
+          mkdir _site
+          cp index.html core.js data.json reference.json cosmos_shoreview.jpg DISCLAIMER.md LICENSE _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Report a failed data fetch
+        if: steps.fetch.outcome != 'success'
+        run: exit 1
