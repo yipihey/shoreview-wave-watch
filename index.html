@@ -102,11 +102,11 @@ td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);font-fam
 th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
 td:first-child{font-family:var(--display);font-weight:500}
 tr.far td{color:var(--ink2)} tr.sep td{border-bottom:none;font-family:var(--display);font-size:.78rem;color:var(--ink2);text-align:left;padding-top:12px}
-tr.today td:first-child::after{content:" · today";font-weight:400;color:var(--ink2)}
+
 </style>
 <section class="stack">
   <h2>Day-by-day outlook</h2>
-  <p class="muted small">Each row is the hour of the day when waves reach highest on the shore. Times are Pacific. Heights are metres above NAVD88.</p>
+  <p class="muted small">Each row shows the highest modeled reach in that window. Today covers the remaining hours only; later rows cover full Pacific days. A partial window gets no score. Heights are metres above NAVD88.</p>
   <div class="panel scroll" style="padding:4px 8px"><table id="daytable">
     <thead><tr><th>Day</th><th>Versus Nov 25</th><th>Peak total water level</th><th>Difference from Nov 25</th><th>Time of peak</th><th>Still water level</th><th>Wave height H<sub>s</sub></th><th>Period T<sub>p</sub></th><th>Runup R<sub>2%</sub></th><th>Max energy flux, % of Nov 25</th><th>Overtopping waves, % of Nov 25</th></tr></thead>
     <tbody></tbody>
@@ -261,7 +261,7 @@ button.link{background:none;border:0;padding:0;color:var(--accent);font:inherit;
     <h3>Overtopping as a tail probability</h3>
     <p>Overtopping is an extreme-value problem. Individual runup maxima are close to Rayleigh distributed, so the fraction of waves that climb past a crest with freeboard R<sub>c</sub> above still water is</p>
     <div class="eq">p = exp[ −ln 50 · (R<sub>c</sub> / R<sub>2%</sub>)² ],  N = 3600 / T<sub>m</sub> · p waves per hour</div>
-    <p>This is Gaussian in the freeboard. Near the threshold, 30 cm of water level changes the count by about a factor of two, and by more the further the crest sits above the runup. The same 30 cm of wave height changes it far less. Engineering discharge formulas of the EurOtop family have the same character, q ∝ √(gH³) exp[−(b R<sub>c</sub>/H)<sup>c</sup>]. The last column of the table sums N over each day and divides by the same sum for Nov 25. The labels are cut at 5%, 50% and 100% of that.</p>
+    <p>This is Gaussian in the freeboard. Near the threshold, 30 cm of water level changes the count by about a factor of two, and by more the further the crest sits above the runup. The same 30 cm of wave height changes it far less. Engineering discharge formulas of the EurOtop family have the same character, q ∝ √(gH³) exp[−(b R<sub>c</sub>/H)<sup>c</sup>]. The last column sums N over the window shown and divides by the full Nov 25 sum. A score requires all expected hours for both windows. The labels are cut at 5%, 50% and 100% of that.</p>
   </div>
 </section>
 
@@ -271,7 +271,7 @@ button.link{background:none;border:0;padding:0;color:var(--accent);font:inherit;
     <p><b>Measured.</b> Water level at the San Francisco gauge (NOAA 9414290), 20 km away inside the Golden Gate. Waves and wind at NDBC buoy 46026, 30 km west-northwest of Pacifica in 53 m of water.</p>
     <p><b>Modelled.</b> Forecast waves are NOAA GFS-Wave (WAVEWATCH III) output at the buoy's position. The Nov 25 reference in the default basis is the same model's first six hours from each run that day, so both sides of the comparison share the model's biases. <span id="bias-text"></span> Skill drops quickly after day 5, and rows beyond day 7 are there to flag swells worth watching, not to be believed in detail.</p>
     <p><b>Assumed.</b> The runup formula was fitted to natural sandy beaches. This shore has a revetment and a seawall, so the absolute runup heights are rough and only the comparison with Nov 25 should be trusted. No refraction or shoaling between the buoy and the beach is computed, so a swell from a different direction than Nov 25's 265° will be misjudged somewhat. The crest height is calibrated to the event, not surveyed. Rayleigh statistics are a convention, not a proven law for this site.</p>
-    <p><b>Storm surge.</b> The surge model covers about 7 days. Beyond that the forecast assumes none. Its values are for the San Francisco gauge inside the Golden Gate, and surge on the open coast at Pacifica can differ by several centimetres. The wind chart is for context only: wind's effect on waves comes through the wave model and its effect on water level through the surge model.</p>
+    <p><b>Storm surge.</b> The surge model covers about 7 days. A gap within the expected surge forecast prevents the affected window from being scored. Beyond the surge forecast horizon the model assumes zero weather-driven surge. Its values are for the San Francisco gauge inside the Golden Gate, and surge on the open coast at Pacifica can differ by several centimetres. The wind chart is for context only: wind's effect on waves comes through the wave model and its effect on water level through the surge model.</p>
     <p><b>Not included.</b> Beach level. If the sand in front of the wall is lower than it was in November, the same water level does more damage. Also wind-blown spray and overtopping carried inland by onshore wind, and harbor-style seiching.</p>
     <p class="muted" id="sources">Data: NOAA GFS-Wave point bulletins from the NOAA Open Data archive; NDBC station 46026; NOAA CO-OPS station 9414290; NOAA STOFS-2D-Global surge model; National Weather Service gridded forecast. Long-term section: USGS CoSMoS v3.1 flood and cliff-retreat projections (doi:10.5066/P9NUO62B), via Point Blue's <a href="https://ourcoastourfuture.org/hazard-map/">Our Coast, Our Future</a>; California Ocean Protection Council Sea Level Rise Guidance (2024); map © OpenStreetMap contributors. All times Pacific.</p>
   </div>
@@ -298,7 +298,6 @@ const fDay=new Intl.DateTimeFormat("en-US",{timeZone:TZ,weekday:"short",month:"s
 const fDayS=new Intl.DateTimeFormat("en-US",{timeZone:TZ,month:"short",day:"numeric"});
 const fTime=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",minute:"2-digit"});
 const fHour=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hour12:false});
-const fKey=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"});
 const fFull=new Intl.DateTimeFormat("en-US",{timeZone:TZ,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
 const sgn=(v,d)=>(v>=0?"+":"\u2212")+Math.abs(v).toFixed(d);
 const pct=r=>r>=10?Math.round(r)+"×":r>=0.995?(r).toFixed(1)+"×":r>=0.01?Math.round(r*100)+"%":r>0.001?"<1%":"0%";
@@ -361,40 +360,59 @@ function chart(el,lg,cfg){
 /* ---------- render ---------- */
 function render(){
   R=WW.build(DATA,REF,opts);
-  const now=Date.now(),rp=R.refPeak,todayKey=fKey.format(now);
-  const ds=WW.days(R.rows,R,now-36*36e5).filter(d=>d.key>=todayKey&&d.hours>=6||d.key===todayKey);
-  ds.forEach(d=>{d.status=st(d.ratio);});
+  const now=Date.now(),rp=R.refPeak;
+  const ds=WW.days(R.rows,R,now);
+  ds.filter(d=>d.complete).forEach(d=>{d.status=st(d.ratio);});
   const week=ds.slice(0,7),far=ds.slice(7);
-  const ahead=WW.days(R.rows.filter(r=>r.t>=now-36e5),R,0).slice(0,7);ahead.forEach(d=>{d.status=st(d.ratio);});
+  const refComplete=R.refHours===24 && R.refN>0;
+  const period=d=>d===ds[0]?"Rest of today":fDay.format(d.start);
+  const badge=s=>`<span class="pill" data-s="${s.key}"><i>${s.icon}</i>${s.label}</span>`;
 
   // stamp
   const age=(now-Date.parse(DATA.generated))/36e5;
-  $("stamp").innerHTML=`GFS-Wave run ${esc(DATA.cycle.slice(0,13).replace("T"," "))}Z · data pulled ${fFull.format(Date.parse(DATA.generated))} PT`+(DATA.surge?` · surge run ${esc(DATA.surge.cycle.slice(0,13).replace("T"," "))}Z`:"")+(age>14?` · <span class="stale">${Math.round(age)} h old. The automatic update may have stopped, so do not rely on this page</span>`:"");
+  $("stamp").innerHTML=`GFS-Wave run ${esc(DATA.cycle.slice(0,13).replace("T"," "))}Z · data pulled ${fFull.format(Date.parse(DATA.generated))} PT`+(DATA.surge?.cycle?` · surge run ${esc(DATA.surge.cycle.slice(0,13).replace("T"," "))}Z`:"")+(age>14?` · <span class="stale">${Math.round(age)} h old. The automatic update may have stopped, so do not rely on this page</span>`:"");
 
-  // verdict
-  const top=ahead.reduce((a,b)=>b.ratio>a.ratio?b:a,ahead[0]);
-  const v=$("verdict");v.dataset.s=top.status.key;
-  const when=`${fDay.format(top.peak.t)} around ${fTime.format(top.peak.t)}`;
+  // Rank only complete windows. Never present an incomplete week as a favorable forecast.
+  const comparable=week.filter(d=>d.complete);
+  const top=comparable.reduce((a,b)=>!a||b.ratio>a.ratio?b:a,null);
+  const gaps=week.filter(d=>!d.complete);
+  const v=$("verdict");
   const heads={good:"Model shows nothing close to November 25 in the next 7 days",warning:"Elevated surf this week, well short of November 25",serious:"Conditions approaching November 25 are forecast",critical:"Model run exceeds November 25"};
-  $("v-head").innerHTML=`<span class="pill" data-s="${top.status.key}"><i>${top.status.icon}</i>${top.status.label}</span> ${heads[top.status.key]}`;
-  $("v-text").textContent=`The highest reach is ${when}: ${top.peak.Hs.toFixed(1)} m waves at ${top.peak.Tp.toFixed(0)} s on a ${top.peak.swl.toFixed(2)} m water level. Total water level peaks ${Math.abs(top.dTwl).toFixed(2)} m ${top.dTwl<0?"below":"above"} the November 25 peak.`;
-  let wkP=0;for(const d of ahead)wkP=Math.max(wkP,d.Pmax);
-  $("v-stats").innerHTML=[
-    [sgn(top.dTwl,2)+" m","peak total water level vs Nov 25"],
-    [pct(top.ratio),"overtopping waves vs Nov 25, worst day ahead"],
-    [Math.round(100*top.peak.R2/rp.R2)+"%","runup height vs Nov 25, same hour"],
-    [Math.round(100*wkP/R.refPmax)+"%","largest wave energy flux this week vs Nov 25"]
-  ].map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
-  const w=far.filter(d=>d.ratio>=0.05).sort((a,b)=>b.ratio-a.ratio)[0];
+  if(gaps.length){
+    v.dataset.s="partial";
+    $("v-head").innerHTML=`${badge(gaps[0].status)} No complete 7-day comparison`;
+    const missing=refComplete?gaps.map(d=>`${period(d)} (${d.hours}/${d.expected} usable hours)`).join(", "):`Nov 25 reference (${R.refHours}/24 usable hours)`;
+    $("v-text").textContent=`Incomplete: ${missing}.`+
+      (top?` Highest score among complete windows: ${period(top)}, ${pct(top.ratio)} of the full Nov 25 count.`:"");
+    $("v-stats").innerHTML="";
+  }else{
+    v.dataset.s=top.status.key;
+    const when=`${fDay.format(top.peak.t)} around ${fTime.format(top.peak.t)}`;
+    $("v-head").innerHTML=`${badge(top.status)} ${heads[top.status.key]}`;
+    $("v-text").textContent=`In the highest-scoring window (${period(top)}), modeled reach peaks ${when}: ${top.peak.Hs.toFixed(1)} m waves at ${top.peak.Tp.toFixed(0)} s on a ${top.peak.swl.toFixed(2)} m water level. Total water level peaks ${Math.abs(top.dTwl).toFixed(2)} m ${top.dTwl<0?"below":"above"} the November 25 peak.`;
+    const wkP=Math.max(...week.map(d=>d.Pmax));
+    $("v-stats").innerHTML=[
+      [sgn(top.dTwl,2)+" m","peak total water level vs Nov 25"],
+      [pct(top.ratio),`modeled overtopping waves vs full Nov 25, ${period(top)}`],
+      [Math.round(100*top.peak.R2/rp.R2)+"%","runup height at each window’s peak water reach"],
+      [Math.round(100*wkP/R.refPmax)+"%","largest wave energy flux this week vs Nov 25"]
+    ].map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
+  }
+  const w=far.filter(d=>d.complete&&d.ratio>=0.05).sort((a,b)=>b.ratio-a.ratio)[0];
   const vw=$("v-watch");
-  if(w){vw.hidden=false;vw.innerHTML=`<span class="pill" data-s="${w.status.key}"><i>${w.status.icon}</i>${w.status.label}</span> <b>Beyond day 7:</b> the model shows ${w.peak.Hs.toFixed(1)} m at ${w.peak.Tp.toFixed(0)} s on ${fDay.format(w.peak.t)}, reaching ${sgn(w.dTwl,2)} m relative to Nov 25. That far out the timing and size are unreliable. Check again as it gets closer.`;}
+  if(w){vw.hidden=false;vw.innerHTML=`${badge(w.status)} <b>Beyond day 7:</b> the model shows ${w.peak.Hs.toFixed(1)} m at ${w.peak.Tp.toFixed(0)} s on ${fDay.format(w.peak.t)}, reaching ${sgn(w.dTwl,2)} m relative to Nov 25. That far out the timing and size are unreliable. Check again as it gets closer.`;}
   else vw.hidden=true;
 
   // table
-  const row=(d,cls)=>`<tr class="${cls}"><td>${fDay.format(d.peak.t)}</td><td><span class="pill" data-s="${d.status.key}"><i>${d.status.icon}</i>${d.status.label}</span></td><td>${d.peak.twl.toFixed(2)} m</td><td>${sgn(d.dTwl,2)} m</td><td>${fTime.format(d.peak.t)}</td><td>${d.peak.swl.toFixed(2)} m</td><td>${d.peak.Hs.toFixed(1)} m</td><td>${d.peak.Tp.toFixed(0)} s</td><td>${d.peak.R2.toFixed(2)} m</td><td>${Math.round(100*d.Pmax/R.refPmax)}%</td><td>${pct(d.ratio)}</td></tr>`;
-  $("daytable").tBodies[0].innerHTML=`<tr class="ref"><td>Nov 25 (reference)</td><td class="muted">baseline</td><td>${rp.twl.toFixed(2)} m</td><td>0.00 m</td><td>${fTime.format(rp.t)}</td><td>${rp.swl.toFixed(2)} m</td><td>${rp.Hs.toFixed(1)} m</td><td>${rp.Tp.toFixed(0)} s</td><td>${rp.R2.toFixed(2)} m</td><td>100%</td><td>100%</td></tr>`
-    +week.map(d=>row(d,d.key===todayKey?"today":"")).join("")
+  const row=(d,cls)=>d.complete
+    ? `<tr class="${cls}"><td>${period(d)}</td><td>${badge(d.status)}</td><td>${d.peak.twl.toFixed(2)} m</td><td>${sgn(d.dTwl,2)} m</td><td>${fTime.format(d.peak.t)}</td><td>${d.peak.swl.toFixed(2)} m</td><td>${d.peak.Hs.toFixed(1)} m</td><td>${d.peak.Tp.toFixed(0)} s</td><td>${d.peak.R2.toFixed(2)} m</td><td>${Math.round(100*d.Pmax/R.refPmax)}%</td><td>${pct(d.ratio)}</td></tr>`
+    : `<tr class="${cls}"><td>${period(d)}</td><td>${badge(d.status)}</td><td colspan="9" class="muted">${d.hours}/${d.expected} usable hours${refComplete?"":"; reference incomplete"}</td></tr>`;
+  $("daytable").tBodies[0].innerHTML=(refComplete
+    ? `<tr class="ref"><td>Nov 25 (reference)</td><td class="muted">baseline</td><td>${rp.twl.toFixed(2)} m</td><td>0.00 m</td><td>${fTime.format(rp.t)}</td><td>${rp.swl.toFixed(2)} m</td><td>${rp.Hs.toFixed(1)} m</td><td>${rp.Tp.toFixed(0)} s</td><td>${rp.R2.toFixed(2)} m</td><td>100%</td><td>100%</td></tr>`
+    : `<tr class="ref"><td>Nov 25 (reference)</td><td colspan="10" class="muted">Partial data: ${R.refHours}/24 usable hours</td></tr>`)
+    +week.map(d=>row(d,"")).join("")
     +(far.length?`<tr class="sep"><td colspan="11">Beyond day 7. Low confidence, shown to flag swells worth watching.</td></tr>`+far.map(d=>row(d,"far")).join(""):"");
+  if(!rp)return;
 
   // charts
   const x0=now-2*864e5,x1=now+range*864e5;
@@ -449,9 +467,11 @@ function render(){
   // sea-level rise: overtopping of a repeat of Nov 25, and break-even rise for the worst day ahead
   const Nsum=(rows,d)=>rows.reduce((s,r)=>s+3600/(0.75*r.Tp)*WW.overtopFraction(R.zc-(r.swl+d),r.R2),0);
   const slr=[[0.15,"2050, low"],[0.24,"2050, intermediate"],[0.37,"2050, high"],[0.49,"2100, intermediate-low"],[0.94,"2100, intermediate"],[1.49,"2100, intermediate-high"],[2.01,"2100, high"]];
-  $("slr-table").tBodies[0].innerHTML=slr.map(([d,w])=>`<tr><td>+${d.toFixed(2)} m</td><td>${w}</td><td>${(Nsum(R.refDay,d)/R.refN).toFixed(1)}×</td></tr>`).join("");
-  if(top){const rs=R.rows.filter(r=>fKey.format(r.t)===top.key);let lo=0,hi=3;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(Nsum(rs,m)<R.refN)lo=m;else hi=m;}
-    $("slr-note").textContent=`The worst day in the next week, ${fDay.format(top.peak.t)}, scores ${pct(top.ratio)} of Nov 25 today. With about ${lo.toFixed(2)} m more sea level, the same swell and tide would match Nov 25.`;}
+  $("slr-table").tBodies[0].innerHTML=(refComplete?slr:[]).map(([d,w])=>`<tr><td>+${d.toFixed(2)} m</td><td>${w}</td><td>${(Nsum(R.refDay,d)/R.refN).toFixed(1)}×</td></tr>`).join("");
+  if(top && !gaps.length){const rs=top.rows;let lo=0,hi=3;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(Nsum(rs,m)<R.refN)lo=m;else hi=m;}
+    $("slr-note").textContent=`The highest-scoring window, ${period(top)}, scores ${pct(top.ratio)} of Nov 25 at current sea level. With about ${lo.toFixed(2)} m more sea level, the same swell and tide would match Nov 25.`;}
+  else $("slr-note").textContent="A complete comparison is needed for the break-even estimate.";
+
   $("bias-text").textContent=`The model reads low, and more so in big seas. With 3.5 m or more at the buoy, measured heights were ${R.biasRef.toFixed(2)} times the model's on Nov 25 and ${R.biasNow.toFixed(2)} times over the last 5 days (${R.biasAll.toFixed(2)} across all hours). Periods agree to within a second. The default comparison relies on that ratio being the same for the next storm as it was on Nov 25.`;
 }
 function st(r){ // labels cut at 5%, 50%, 100% of Nov 25 overtopping

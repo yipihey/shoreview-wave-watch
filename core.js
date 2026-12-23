@@ -2,6 +2,9 @@
    Every quantity for Nov 25 and for the forecast goes through the same functions. */
 (function (root) {
   const G = 9.81, RHO = 1025, LN50 = Math.log(50); // -ln(0.02)
+  const HOUR = 3600e3;
+  const STOFS_HORIZON = 180 * HOUR; // NOAA STOFS-2D-Global forecast length
+  const DAY_KEY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" });
   const REF_T0 = Date.parse("2026-11-25T08:00Z"), REF_T1 = Date.parse("2026-11-26T08:00Z"); // Nov 25, Pacific day
 
   // parts: [[Hs_i (m), Tp_i (s), dirFrom], ...] spectral partitions (swell trains + wind sea)
@@ -24,7 +27,7 @@
 
   const buoyParts = b => [[b.swh, b.swp, b.mwd], [b.wwh, b.wwp, b.mwd]].filter(p => p[0] > 0 && p[1] > 0);
 
-  function toMap(rows) { const m = new Map(); for (const r of rows || []) m.set(Date.parse(r.t), r.v); return m; }
+  function toMap(rows) { const m = new Map(); for (const r of rows || []) if (Number.isFinite(r.v)) m.set(Date.parse(r.t), r.v); return m; }
 
   function median(a) { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
 
@@ -111,7 +114,10 @@
     const refRows = hourly([...rObs.keys()].sort((a, b) => a - b), refWaves, t => rObs.has(t) ? { v: rObs.get(t), obs: true } : null);
     const refDay = refRows.filter(r => r.t >= REF_T0 && r.t < REF_T1);
     const refPeak = peakOf(refDay);
-    const zc = refPeak.twl + (opts.crestOffset || 0);
+    // The reference uses hourly source data, not an interpolated replacement for a lost hour.
+    const refWaveTimes = new Set(refWaves.map(w => w.t));
+    const refHours = refDay.filter(r => refWaveTimes.has(r.t)).length;
+    const zc = refPeak ? refPeak.twl + (opts.crestOffset || 0) : NaN;
     const refN = refDay.reduce((s, r) => s + overtopPerHour(r, zc), 0);
     let refPmax = 0, refHmax = 0; for (const r of refDay) { refPmax = Math.max(refPmax, r.P); refHmax = Math.max(refHmax, r.Hs); }
 
@@ -121,31 +127,50 @@
     const waves = waveSeries(recs, r => r.parts, beta, scale);
     const times = [...pred.keys()].sort((a, b) => a - b);
     const rows = hourly(times, waves, t => obs.has(t) ? { v: obs.get(t), obs: true } : pred.has(t) ? { v: pred.get(t) + resid + surgeAt(t), obs: false } : null);
-    for (const r of rows) { r.n = overtopPerHour(r, zc); r.fc = r.t >= cyc; r.surge = sg.has(r.t) ? sg.get(r.t) : null; }
+    const waveTimes = new Set(waves.map(w => w.t));
+    // Distinguish a gap within the expected STOFS run from the documented zero-surge fallback beyond it.
+    const surgeCycle = Date.parse(data.surge?.cycle);
+    const surgeEnd = (Number.isFinite(surgeCycle) ? surgeCycle : cyc) + STOFS_HORIZON;
+    for (const r of rows) {
+      r.n = overtopPerHour(r, zc);
+      r.fc = r.t >= cyc;
+      r.surge = sg.has(r.t) ? sg.get(r.t) : null;
+      r.incomplete = !waveTimes.has(r.t) || (!r.obsLevel && r.t <= surgeEnd && r.surge == null);
+    }
     const surgeSeries = [...sg].sort((a, b) => a[0] - b[0]);
     const buoyNow = waveSeries(data.buoy, buoyParts, beta, 1);
 
-    return { surgeSeries, slowRef, surgeRefPeak: rsg.has(refPeak.t) ? rsg.get(refPeak.t) : null, rows, refRows, refDay, refPeak, refN, refPmax, refHmax, zc, resid, residAuto, residRef, biasNow, biasAll, biasRef, scale, cyc, buoyNow, refBuoy: waveSeries(ref.buoy, buoyParts, beta, 1), refModel: waveSeries(ref.model, r => r.parts, beta, 1) };
+    return { surgeSeries, slowRef, surgeRefPeak: refPeak && rsg.has(refPeak.t) ? rsg.get(refPeak.t) : null, rows, refRows, refDay, refPeak, refHours, refN, refPmax, refHmax, zc, resid, residAuto, residRef, biasNow, biasAll, biasRef, scale, cyc, buoyNow, refBuoy: waveSeries(ref.buoy, buoyParts, beta, 1), refModel: waveSeries(ref.model, r => r.parts, beta, 1) };
   }
 
-  // group hourly rows into Pacific-time days
-  function days(rows, R, from) {
-    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" });
-    const by = new Map();
-    for (const r of rows) {
-      if (r.t < from) continue;
-      const k = fmt.format(r.t);
-      if (!by.has(k)) by.set(k, []);
-      by.get(k).push(r);
+  // Enumerate expected UTC hours, then group into Pacific dates. This handles 23/25-hour
+  // days and keeps a wholly missing day visible. Today's score is for the remaining hours only.
+  function days(rows, R, now) {
+    const by = new Map(), rowAt = new Map(rows.map(r => [r.t, r]));
+    const start = Math.floor(now / HOUR) * HOUR;
+    const last = rows.reduce((t, r) => Math.max(t, r.t), start);
+    const lastKey = DAY_KEY.format(last);
+    for (let t = start; ; t += HOUR) {
+      const key = DAY_KEY.format(t);
+      if (!by.has(key)) {
+        if (by.size >= 7 && t > last && key !== lastKey) break;
+        by.set(key, { key, start: t, expected: 0, rows: [] });
+      }
+      const d = by.get(key);
+      d.expected++;
+      const row = rowAt.get(t);
+      if (row && !row.incomplete && Number.isFinite(row.n)) d.rows.push(row);
     }
-    const out = [];
-    for (const [key, rs] of by) {
-      const pk = peakOf(rs);
-      const n = rs.reduce((s, r) => s + r.n, 0);
-      let Pmax = 0; for (const r of rs) Pmax = Math.max(Pmax, r.P);
-      out.push({ key, peak: pk, n, ratio: R.refN > 0 ? n / R.refN : 0, dTwl: pk.twl - R.refPeak.twl, Pmax, hours: rs.length, status: status(R.refN > 0 ? n / R.refN : 0) });
-    }
-    return out;
+    return Array.from(by.values(), d => {
+      const hours = d.rows.length;
+      const complete = hours === d.expected && R.refHours === 24 && R.refN > 0;
+      const peak = peakOf(d.rows);
+      const n = complete ? d.rows.reduce((s, r) => s + r.n, 0) : null;
+      const ratio = complete ? n / R.refN : null;
+      const Pmax = d.rows.reduce((m, r) => Math.max(m, r.P), 0);
+      return { ...d, peak, n, ratio, dTwl: complete ? peak.twl - R.refPeak.twl : null,
+        Pmax, hours, complete, status: complete ? status(ratio) : { key: "partial", label: "Partial data", icon: "?" } };
+    });
   }
 
   function status(ratio) {
