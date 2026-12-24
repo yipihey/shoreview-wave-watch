@@ -1,8 +1,9 @@
 name: Update and deploy
 on:
   schedule:
-    # GFS-Wave runs (00, 06, 12, 18 UTC) reach the archive roughly 5-6 hours later
-    - cron: "17 0,6,12,18 * * *"
+    # New GFS-Wave runs appear about every 6 hours. GitHub starts scheduled jobs late and
+    # skips some, so ask every 3 hours.
+    - cron: "23 1-22/3 * * *"
   push:
     branches: [main]
   workflow_dispatch:
@@ -25,6 +26,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Test the scoring code   # a failure stops the deploy, and the last good page stays up
+        run: node --test coverage.test.js
       - run: pip install netCDF4
       - name: Fetch NOAA data
         id: fetch

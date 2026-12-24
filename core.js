@@ -128,14 +128,16 @@
     const times = [...pred.keys()].sort((a, b) => a - b);
     const rows = hourly(times, waves, t => obs.has(t) ? { v: obs.get(t), obs: true } : pred.has(t) ? { v: pred.get(t) + resid + surgeAt(t), obs: false } : null);
     const waveTimes = new Set(waves.map(w => w.t));
-    // Distinguish a gap within the expected STOFS run from the documented zero-surge fallback beyond it.
+    // A surge gap inside the expected STOFS run is flagged but still scored with zero surge;
+    // beyond the run zero surge is the documented fallback. A lost wave hour is not scored.
     const surgeCycle = Date.parse(data.surge?.cycle);
     const surgeEnd = (Number.isFinite(surgeCycle) ? surgeCycle : cyc) + STOFS_HORIZON;
     for (const r of rows) {
       r.n = overtopPerHour(r, zc);
       r.fc = r.t >= cyc;
       r.surge = sg.has(r.t) ? sg.get(r.t) : null;
-      r.incomplete = !waveTimes.has(r.t) || (!r.obsLevel && r.t <= surgeEnd && r.surge == null);
+      r.incomplete = !waveTimes.has(r.t);
+      r.noSurge = !r.obsLevel && r.t <= surgeEnd && r.surge == null;
     }
     const surgeSeries = [...sg].sort((a, b) => a[0] - b[0]);
     const buoyNow = waveSeries(data.buoy, buoyParts, beta, 1);
@@ -145,6 +147,8 @@
 
   // Enumerate expected UTC hours, then group into Pacific dates. This handles 23/25-hour
   // days and keeps a wholly missing day visible. Today's score is for the remaining hours only.
+  // Missing hours can only add overtopping waves, so a partial window gets no ratio but does get
+  // a lower bound (atLeast). It may raise an alarm; it may never be used to reassure.
   function days(rows, R, now) {
     const by = new Map(), rowAt = new Map(rows.map(r => [r.t, r]));
     const start = Math.floor(now / HOUR) * HOUR;
@@ -165,10 +169,12 @@
       const hours = d.rows.length;
       const complete = hours === d.expected && R.refHours === 24 && R.refN > 0;
       const peak = peakOf(d.rows);
-      const n = complete ? d.rows.reduce((s, r) => s + r.n, 0) : null;
+      const sum = d.rows.reduce((s, r) => s + r.n, 0), n = complete ? sum : null;
+      const atLeast = hours && R.refHours === 24 && R.refN > 0 ? sum / R.refN : null;
+      const reach = atLeast == null ? null : peak.twl - R.refPeak.twl; // from usable hours only
       const ratio = complete ? n / R.refN : null;
       const Pmax = d.rows.reduce((m, r) => Math.max(m, r.P), 0);
-      return { ...d, peak, n, ratio, dTwl: complete ? peak.twl - R.refPeak.twl : null,
+      return { ...d, peak, n, ratio, atLeast, reach, noSurge: d.rows.filter(r => r.noSurge).length, dTwl: complete ? peak.twl - R.refPeak.twl : null,
         Pmax, hours, complete, status: complete ? status(ratio) : { key: "partial", label: "Partial data", icon: "?" } };
     });
   }

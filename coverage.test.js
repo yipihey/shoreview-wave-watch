@@ -35,6 +35,16 @@ test("loss of the peak hour gives Partial data, never 2.15% or a green status", 
   assert.equal(day.ratio, null);
 });
 
+test("a partial day keeps a lower bound, so a missing hour can't hide a storm", () => {
+  const storm = rows.map(r => ({...r, n: 5 * high, twl: 3}));
+  const day = WW.days(storm.filter((_, i) => i !== 20), ref, start)[0];
+  assert.equal(day.ratio, null);
+  assert.ok(day.atLeast > 1);
+  assert.ok(day.atLeast < WW.days(storm, ref, start)[0].ratio);
+  assert.equal(day.reach, 1);
+  assert.equal(WW.days([], ref, start)[0].atLeast, null);
+});
+
 test("a wholly missing day or an incomplete Nov 25 reference can't be ranked", () => {
   const days = WW.days([], ref, start);
   assert.equal(days.length, 7);
@@ -56,7 +66,7 @@ test("Pacific DST days have the correct number of expected hours", () => {
   assert.equal(WW.days([], ref, fall)[0].expected, 25);
 });
 
-test("forecast wave and in-horizon surge gaps are not scored as valid hours", () => {
+test("a lost wave hour is not scored; a surge gap is flagged but still scored", () => {
   const now = Date.parse(data.generated);
   const future = new Date(now + 36 * hour);
   future.setUTCMinutes(0,0,0);
@@ -69,11 +79,16 @@ test("forecast wave and in-horizon surge gaps are not scored as valid hours", ()
   const withoutWave = WW.build({...data, forecast:data.forecast.filter(r=>r.t!==target)}, baseline, opts);
   assert.equal(at(withoutWave).incomplete, true);
   const withoutSurge = WW.build({...data, surge:{...data.surge, series:data.surge.series.filter(r=>r.t!==target)}}, baseline, opts);
-  assert.equal(at(withoutSurge).incomplete, true);
+  assert.equal(at(withoutSurge).incomplete, false);
+  assert.equal(at(withoutSurge).noSurge, true);
+  assert.equal(at(existing).noSurge, false);
   const noFeed = WW.build({...data,surge:null}, baseline, opts);
-  assert.equal(at(noFeed).incomplete, true);
+  assert.equal(at(noFeed).incomplete, false);
+  const noFeedWeek = WW.days(noFeed.rows, noFeed, now).slice(0, 7);
+  assert.ok(noFeedWeek.every(d => d.complete && d.noSurge > 0));
   const beyond = Date.parse(data.surge.cycle)+181*hour;
   assert.equal(existing.rows.find(r=>r.t===beyond).incomplete,false);
+  assert.equal(existing.rows.find(r=>r.t===beyond).noSurge,false);
   assert.equal(existing.refHours,24);
 });
 

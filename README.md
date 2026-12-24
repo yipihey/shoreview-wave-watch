@@ -26,7 +26,7 @@ Open http://localhost:8000. Run the `update.py` line again whenever you want fre
 2. In the fork, open Settings → Pages and set Source to **GitHub Actions**.
 3. Open the Actions tab, enable workflows, choose **Update and deploy**, and press **Run workflow**.
 
-After that it updates itself four times a day. No keys or accounts beyond GitHub are needed.
+After that it updates itself several times a day. GitHub often runs scheduled jobs late or skips one. No keys or accounts beyond GitHub are needed.
 
 ## Files
 
@@ -34,6 +34,7 @@ After that it updates itself four times a day. No keys or accounts beyond GitHub
 |---|---|
 | `index.html` | The page |
 | `core.js` | The runup and overtopping calculation |
+| `coverage.test.js` | Tests for the scoring code (`node --test coverage.test.js`) |
 | `update.py` | Downloads the public NOAA data |
 | `data.json` | Latest downloaded data |
 | `reference.json` | Data for November 25, 2026 |
