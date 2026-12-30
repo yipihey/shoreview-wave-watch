@@ -34,7 +34,9 @@ After that it updates itself several times a day. GitHub often runs scheduled jo
 |---|---|
 | `index.html` | The page |
 | `core.js` | The runup and overtopping calculation |
-| `coverage.test.js` | Tests for the scoring code (`node --test coverage.test.js`) |
+| `coverage.test.js` | Tests for the scoring code (`node --test`) |
+| `live.js` | Refreshes waves, tide, wind and official alerts in the visitor's browser |
+| `live.test.js` | Tests for it |
 | `update.py` | Downloads the public NOAA data |
 | `data.json` | Latest downloaded data |
 | `reference.json` | Data for November 25, 2026 |

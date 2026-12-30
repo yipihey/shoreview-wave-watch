@@ -277,6 +277,18 @@ def nws_wind():
     return [{"t": t, "spd": spd[t], "gst": gst.get(t), "dir": drc.get(t)} for t in sorted(spd)]
 
 
+def nws_alerts():
+    """Fallback copy of the official alerts, for when a visitor's browser can't reach the NWS."""
+    txt = subprocess.run(["curl", "-s", "-f", "-m", "60", "--retry", "3", "-A", "shoreview-wave-watch (github.com/yipihey/shoreview-wave-watch)",
+                          "https://api.weather.gov/alerts/active?point=37.64,-122.49"], capture_output=True).stdout
+    try:
+        keep = ("event", "status", "messageType", "onset", "effective", "ends", "expires", "description")
+        feats = [{"properties": {k: f["properties"].get(k) for k in keep}} for f in json.loads(txt)["features"]]
+        return {"t": iso(dt.datetime.now(UTC)), "data": {"features": feats}}
+    except Exception:
+        return None
+
+
 # ---------------------------------------------------------------- main
 def main():
     mode, path = sys.argv[1], sys.argv[2]
@@ -297,7 +309,7 @@ def main():
                 "forecast": fc, "analysis": analyses(back, cyc - dt.timedelta(hours=6)),
                 "buoy": buoy, "wind": wind,
                 "tide": tides(back, cyc + dt.timedelta(days=17), with_obs_until=now),
-                "surge": surge(now), "wind_fc": nws_wind()}
+                "surge": surge(now), "wind_fc": nws_wind(), "alerts": nws_alerts()}
         # never replace a good file with a broken one: the page flags old data as stale
         missing = [k for k, v in (("forecast", data["forecast"]), ("tide predictions", data["tide"]["pred"]),
                                   ("tide observations", data["tide"]["obs"])) if len(v) < 24]

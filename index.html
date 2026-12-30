@@ -56,6 +56,21 @@ p{margin:0} a{color:var(--accent)}
 </header>
 
 <style>
+.alerts ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.alerts li{border-left:5px solid var(--warning);padding-left:10px}
+.alerts li[data-r="0"]{border-left-color:var(--critical)} .alerts li[data-r="1"]{border-left-color:var(--serious)}
+.alerts li a{font-weight:600}
+.alerts .links{display:flex;flex-wrap:wrap;gap:4px 18px}
+</style>
+<section class="panel stack alerts" aria-live="polite">
+  <h2>Official alerts for this shoreline</h2>
+  <ul id="al-list"><li>Checking the National Weather Service…</li></ul>
+  <p class="small" id="al-wind" hidden></p>
+  <p class="small muted" id="al-note"></p>
+  <p class="small links"><a href="https://forecast.weather.gov/MapClick.php?lat=37.64&amp;lon=-122.49">All NWS hazards and forecast for this spot</a><a href="https://www.weather.gov/mtr/">NWS Bay Area</a><a href="https://www.cityofpacifica.org/">City of Pacifica</a></p>
+</section>
+
+<style>
 .notice{border:2px solid var(--critical)}
 .notice ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
 </style>
@@ -87,9 +102,10 @@ p{margin:0} a{color:var(--accent)}
 .watch{border-top:1px dashed var(--axis);padding-top:10px}
 </style>
 <section class="panel stack verdict" id="verdict" aria-live="polite">
-  <div class="eyebrow">Next 7 days</div>
+  <div class="eyebrow">Next 7 days · wave overtopping only</div>
   <h2 id="v-head">Reading the forecast…</h2>
   <p id="v-text" class="muted"></p>
+  <p id="v-scope" class="small">This score covers waves running up over the crest. It does not include wind damage, spray, rain, flooding or bluff failure. <span id="v-alert"></span></p>
   <div class="stats" id="v-stats"></div>
   <p class="watch small" id="v-watch" hidden></p>
 </section>
@@ -272,7 +288,7 @@ button.link{background:none;border:0;padding:0;color:var(--accent);font:inherit;
     <p><b>Assumed.</b> The runup formula was fitted to natural sandy beaches. This shore has a revetment and a seawall, so the absolute runup heights are rough and only the comparison with Nov 25 should be trusted. No refraction or shoaling between the buoy and the beach is computed, so a swell from a different direction than Nov 25's 265° will be misjudged somewhat. The crest height is calibrated to the event, not surveyed. Rayleigh statistics are a convention, not a proven law for this site.</p>
     <p><b>Storm surge.</b> The surge model covers about 7 days. If part of it is missing, the page scores those hours with no surge and says so. Beyond the surge forecast horizon the model also assumes zero weather-driven surge. Its values are for the San Francisco gauge inside the Golden Gate, and surge on the open coast at Pacifica can differ by several centimetres. The wind chart is for context only: wind's effect on waves comes through the wave model and its effect on water level through the surge model.</p>
     <p><b>Not included.</b> Beach level. If the sand in front of the wall is lower than it was in November, the same water level does more damage. Also wind-blown spray and overtopping carried inland by onshore wind, and harbor-style seiching.</p>
-    <p class="muted" id="sources">Data: NOAA GFS-Wave point bulletins from the NOAA Open Data archive; NDBC station 46026; NOAA CO-OPS station 9414290; NOAA STOFS-2D-Global surge model; National Weather Service gridded forecast. Long-term section: USGS CoSMoS v3.1 flood and cliff-retreat projections (doi:10.5066/P9NUO62B), via Point Blue's <a href="https://ourcoastourfuture.org/hazard-map/">Our Coast, Our Future</a>; California Ocean Protection Council Sea Level Rise Guidance (2024); map © OpenStreetMap contributors. All times Pacific.</p>
+    <p class="muted" id="sources">Data: NOAA GFS-Wave point bulletins from the NOAA Open Data archive; NDBC station 46026; NOAA CO-OPS station 9414290; NOAA STOFS-2D-Global surge model; National Weather Service gridded forecast and alerts. Waves, tide, wind and alerts are also refreshed live in your browser; buoy and surge data update every few hours. Long-term section: USGS CoSMoS v3.1 flood and cliff-retreat projections (doi:10.5066/P9NUO62B), via Point Blue's <a href="https://ourcoastourfuture.org/hazard-map/">Our Coast, Our Future</a>; California Ocean Protection Council Sea Level Rise Guidance (2024); map © OpenStreetMap contributors. All times Pacific.</p>
   </div>
 </section>
 
@@ -280,7 +296,7 @@ button.link{background:none;border:0;padding:0;color:var(--accent);font:inherit;
   <h2>Disclaimer</h2>
   <div class="prose small">
     <p>Shoreview wave watch is provided for general information and education only. It is not a forecast or warning issued by any agency, and it is not engineering, safety, insurance, real-estate, legal or other professional advice.</p>
-    <p>The calculations are simplified and have been calibrated to a single event, November 25, 2026. They have not been validated for this shoreline, reviewed by a coastal engineer, or tested on any particular property. The underlying public data may be missing, delayed or wrong, and the automatic updates may fail.</p>
+    <p>The calculations are simplified and have been calibrated to a single event, November 25, 2026. They have not been validated for this shoreline, reviewed by a coastal engineer, or tested on any particular property. The underlying public data may be missing, delayed or wrong, and the automatic updates may fail. Official alerts shown here can be missing, late or incomplete: always check the National Weather Service itself.</p>
     <p>The page and its code are provided “as is” and “as available”, without warranty of any kind, express or implied, including accuracy, completeness, timeliness and fitness for a particular purpose. To the fullest extent permitted by law, the author and contributors are not liable for any injury, loss, damage or cost arising from the use of, or reliance on, this page, its data or its code, or from its being unavailable. You use it at your own risk.</p>
     <p>Anyone running a copy is responsible for that copy. Please keep this notice with it.</p>
   </div>
@@ -288,6 +304,7 @@ button.link{background:none;border:0;padding:0;color:var(--accent);font:inherit;
 
 </main>
 <script src="core.js"></script>
+<script src="live.js"></script>
 <script>
 (function(){
 "use strict";
@@ -375,7 +392,11 @@ function render(){
 
   // stamp
   const age=(now-Date.parse(DATA.generated))/36e5;
-  $("stamp").innerHTML=`GFS-Wave run ${esc(DATA.cycle.slice(0,13).replace("T"," "))}Z · data pulled ${fFull.format(Date.parse(DATA.generated))} PT`+(DATA.surge?.cycle?` · surge run ${esc(DATA.surge.cycle.slice(0,13).replace("T"," "))}Z`:"")+(age>14?` · <span class="stale">${Math.round(age)} h old. The automatic update may have stopped, so do not rely on this page</span>`:"");
+  $("stamp").innerHTML=`GFS-Wave run ${esc(DATA.cycle.slice(0,13).replace("T"," "))}Z · data pulled ${fFull.format(Date.parse(DATA.generated))} PT`+(DATA.surge?.cycle?` · surge run ${esc(DATA.surge.cycle.slice(0,13).replace("T"," "))}Z`:"")+(age>14?` · <span class="stale">${Math.round(age)} h old. The automatic update may have stopped, so do not rely on this page</span>`:"")
+    +(DATA.live?" · checked live when you opened or last viewed this page":"")
+    +((now-Date.parse(DATA.cycle))/36e5>20?` · <span class="stale">wave run is ${Math.round((now-Date.parse(DATA.cycle))/36e5)} h old</span>`:"")
+    +(DATA.surge?.cycle&&(now-Date.parse(DATA.surge.cycle))/36e5>30?` · <span class="stale">surge run is ${Math.round((now-Date.parse(DATA.surge.cycle))/36e5)} h old</span>`:"");
+  gust();
 
   // An incomplete week is never presented as a favorable forecast, and never hides an unfavorable one.
   const top=week.filter(d=>d.score!=null).reduce((a,b)=>!a||b.score>a.score?b:a,null);
@@ -488,6 +509,46 @@ function st(r){ // labels cut at 5%, 50%, 100% of Nov 25 overtopping
   return{key:"good",label:"Well below",icon:"\u2713"};
 }
 
+/* ---------- official alerts and peak gust ---------- */
+let AL=null,ALT=null,ALOK=false;
+const compass8=d=>["north","northeast","east","southeast","south","southwest","west","northwest"][Math.round(d/45)%8];
+function showAlerts(){
+  const now=Date.now(),ul=$("al-list"),note=$("al-note");
+  const at=ALT?`${fFull.format(ALT)} PT`:"";
+  const list=(AL||[]).filter(a=>!a.ends||Date.parse(a.ends)>now);
+  $("v-alert").textContent=list.length?"Official alerts are in effect: see the top of the page.":"";
+  if(AL&&list.length){
+    ul.innerHTML=list.map(a=>{
+      const on=Date.parse(a.onset),end=a.ends?` until ${fFull.format(Date.parse(a.ends))}`:"";
+      const when=on>now?`Starts ${fFull.format(on)}${end?","+end:""}`:`In effect now${end}`;
+      return `<li data-r="${LIVE.rank(a.event)}"><a href="${esc(LIVE.alertLink(a.event))}">${esc(a.event)}</a><br><b class="small">${when}</b>${a.what?`<br><span class="small">${esc(a.what)}</span>`:""}</li>`;}).join("");
+  }else if(AL&&ALOK){
+    ul.innerHTML=`<li data-r="3">No National Weather Service alerts for this spot at the last check. That is not an all-clear.</li>`;
+  }else{
+    ul.innerHTML=`<li data-r="0">Alerts could not be checked. There may be active warnings: use the links below.</li>`;
+  }
+  note.textContent=!AL?"":ALOK?`From the National Weather Service, checked ${at}. This list can be late or incomplete.`:`Could not reach the National Weather Service just now. This is the last copy, from ${at}, and may be out of date.`;
+}
+async function loadAlerts(){
+  try{AL=await LIVE.alerts(Date.now());ALT=Date.now();ALOK=true;}
+  catch(e){ALOK=false;if(!AL&&DATA?.alerts){try{AL=LIVE.parseAlerts(DATA.alerts.data,Date.now());ALT=Date.parse(DATA.alerts.t);}catch(e2){}}}
+  showAlerts();
+}
+function gust(){
+  const now=Date.now(),p=$("al-wind");
+  const w=(DATA.wind_fc||[]).filter(x=>x.gst!=null&&Date.parse(x.t)>=now-36e5&&Date.parse(x.t)<now+7*864e5);
+  const mx=a=>a.reduce((m,x)=>!m||x.gst>m.gst?x:m,null),say=x=>`${Math.round(x.gst*2.237)} mph${x.dir==null?"":" from the "+compass8(x.dir)}, ${fFull.format(Date.parse(x.t))}`;
+  const near=mx(w.filter(x=>Date.parse(x.t)<now+48*36e5)),late=mx(w.filter(x=>Date.parse(x.t)>=now+48*36e5));
+  p.hidden=!near;
+  if(near)p.innerHTML=`<b>Strongest forecast gust, next 48 hours:</b> ${esc(say(near))}.`+(late?` <b>Later this week:</b> ${esc(say(late))}.`:"")+` Local gusts can be stronger.`;
+}
+let lastLive=0;
+async function goLive(){
+  if(Date.now()-lastLive<20*6e4)return;
+  lastLive=Date.now();
+  DATA=await LIVE.refresh(DATA,Date.now());render();
+}
+
 function bind(){
   $("crest").addEventListener("input",e=>{opts.crestOffset=+e.target.value;save();render();});
   $("beta").addEventListener("input",e=>{opts.beta=+e.target.value;save();render();});
@@ -499,7 +560,10 @@ function bind(){
   $("r16").addEventListener("click",()=>{range=16;$("r16").setAttribute("aria-pressed",true);$("r8").setAttribute("aria-pressed",false);render();});
   let to;addEventListener("resize",()=>{clearTimeout(to);to=setTimeout(render,150);});
 }
-Promise.all([fetch("data.json").then(r=>r.json()),fetch("reference.json").then(r=>r.json())]).then(([d,r])=>{DATA=d;REF=r;bind();render();})
+loadAlerts();setInterval(loadAlerts,5*6e4);
+Promise.all([fetch("data.json",{cache:"no-cache"}).then(r=>r.json()),fetch("reference.json").then(r=>r.json())]).then(([d,r])=>{DATA=d;REF=r;bind();render();
+    if(!ALOK)loadAlerts();goLive();setInterval(goLive,30*6e4);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadAlerts();goLive();}});})
   .catch(e=>{$("stamp").textContent="Could not load the forecast data ("+e.message+"). Try reloading the page.";$("v-head").textContent="Forecast unavailable";});
 })();
 </script>

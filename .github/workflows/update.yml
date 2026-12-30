@@ -1,9 +1,9 @@
 name: Update and deploy
 on:
   schedule:
-    # New GFS-Wave runs appear about every 6 hours. GitHub starts scheduled jobs late and
-    # skips some, so ask every 3 hours.
-    - cron: "23 1-22/3 * * *"
+    # GitHub starts scheduled jobs late and drops many of them, so ask often.
+    # The "check" job stops at once unless the data is more than 2.5 hours old.
+    - cron: "4,19,34,49 * * * *"
   push:
     branches: [main]
   workflow_dispatch:
@@ -11,11 +11,30 @@ permissions:
   contents: write
   pages: write
   id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: false
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.age.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: age
+        run: |
+          due=true
+          if [ "${{ github.event_name }}" = schedule ]; then
+            made=$(python3 -c "import json; print(json.load(open('data.json'))['generated'])")
+            age=$(( ($(date +%s) - $(date -d "$made" +%s)) / 60 ))
+            echo "data is $age minutes old"
+            [ "$age" -ge 150 ] || due=false
+          fi
+          echo "due=$due" >> "$GITHUB_OUTPUT"
   update:
+    needs: check
+    if: needs.check.outputs.due == 'true'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
@@ -23,11 +42,13 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Test the scoring code   # a failure stops the deploy, and the last good page stays up
-        run: node --test coverage.test.js
+        run: node --test
       - run: pip install netCDF4
       - name: Fetch NOAA data
         id: fetch
@@ -44,12 +65,18 @@ jobs:
       - name: Collect the page files
         run: |
           mkdir _site
-          cp index.html core.js data.json reference.json cosmos_shoreview.jpg DISCLAIMER.md LICENSE _site/
+          cp index.html core.js live.js data.json reference.json cosmos_shoreview.jpg DISCLAIMER.md LICENSE _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before a second try
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
       - name: Report a failed data fetch
         if: steps.fetch.outcome != 'success'
