@@ -22,11 +22,22 @@ TIDE_STN = "9414290"
 UTC = dt.timezone.utc
 
 
-def curl(url, timeout=60):
-    r = subprocess.run(["curl", "-s", "-f", "-m", str(timeout), url], capture_output=True)
-    if r.returncode != 0:
-        return None
-    return r.stdout.decode("utf-8", "replace")
+RETRY_WAITS = (5, 20, 45)      # seconds between tries
+
+
+def curl(url, timeout=60, ok=lambda txt: True):
+    """Fetch text, retrying network errors, server errors and answers that fail ok()."""
+    for wait in RETRY_WAITS + (None,):
+        r = subprocess.run(["curl", "-s", "-m", str(timeout), "-w", "\n%{http_code}", url], capture_output=True)
+        txt, _, code = r.stdout.decode("utf-8", "replace").rpartition("\n")
+        if r.returncode == 0 and code == "200" and ok(txt):
+            return txt
+        if code in ("403", "404"):       # not there: a retry won't help
+            return None
+        print("retry" if wait else "gave up", "http", code, "curl", r.returncode, url.split("?")[0], file=sys.stderr)
+        if wait:
+            time.sleep(wait)
+    return None
 
 
 def iso(t):
@@ -147,7 +158,14 @@ def coops(product, t0, t1, extra=""):
     url = ("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?"
            f"begin_date={t0:%Y%m%d}&end_date={t1:%Y%m%d}&station={TIDE_STN}&product={product}"
            f"&datum=NAVD&time_zone=gmt&units=metric&format=json&application=shoreview_wave_watch{extra}")
-    txt = curl(url)
+    def usable(txt):
+        try:
+            j = json.loads(txt)
+        except ValueError:
+            return False
+        # "No data was found" is the normal answer for products that lag by weeks, but not for these two
+        return bool(j.get("predictions") or j.get("data")) or product not in ("predictions", "water_level")
+    txt = curl(url, ok=usable)
     if not txt:
         return []
     j = json.loads(txt)
@@ -289,6 +307,25 @@ def nws_alerts():
         return None
 
 
+def reuse_previous(data, path, now, max_age=dt.timedelta(hours=48)):
+    """If one source is down, keep its last good values (up to 48 h old) instead of failing the update."""
+    try:
+        with open(path) as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return
+    oldest = iso(now - max_age)
+    prev = old.get("tide", {}).get("obs") or []
+    if len(data["tide"]["obs"]) < 24 and prev and prev[-1]["t"] >= oldest:
+        new = {r["t"]: r for r in data["tide"]["obs"]}
+        data["tide"]["obs"] = sorted({**{r["t"]: r for r in prev}, **new}.values(), key=lambda r: r["t"])
+        print("warning: tide gauge unavailable, reusing readings up to", prev[-1]["t"])
+    for k, last in (("buoy", lambda v: v[-1]["t"]), ("wind", lambda v: v[-1]["t"]), ("surge", lambda v: v["cycle"])):
+        if not data[k] and old.get(k) and last(old[k]) >= oldest:
+            data[k] = old[k]
+            print("warning:", k, "unavailable, reusing data from", last(old[k]))
+
+
 # ---------------------------------------------------------------- main
 def main():
     mode, path = sys.argv[1], sys.argv[2]
@@ -310,6 +347,7 @@ def main():
                 "buoy": buoy, "wind": wind,
                 "tide": tides(back, cyc + dt.timedelta(days=17), with_obs_until=now),
                 "surge": surge(now), "wind_fc": nws_wind(), "alerts": nws_alerts()}
+        reuse_previous(data, path, now)
         # never replace a good file with a broken one: the page flags old data as stale
         missing = [k for k, v in (("forecast", data["forecast"]), ("tide predictions", data["tide"]["pred"]),
                                   ("tide observations", data["tide"]["obs"])) if len(v) < 24]

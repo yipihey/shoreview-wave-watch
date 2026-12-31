@@ -395,7 +395,8 @@ function render(){
   $("stamp").innerHTML=`GFS-Wave run ${esc(DATA.cycle.slice(0,13).replace("T"," "))}Z · data pulled ${fFull.format(Date.parse(DATA.generated))} PT`+(DATA.surge?.cycle?` · surge run ${esc(DATA.surge.cycle.slice(0,13).replace("T"," "))}Z`:"")+(age>14?` · <span class="stale">${Math.round(age)} h old. The automatic update may have stopped, so do not rely on this page</span>`:"")
     +(DATA.live?" · checked live when you opened or last viewed this page":"")
     +((now-Date.parse(DATA.cycle))/36e5>20?` · <span class="stale">wave run is ${Math.round((now-Date.parse(DATA.cycle))/36e5)} h old</span>`:"")
-    +(DATA.surge?.cycle&&(now-Date.parse(DATA.surge.cycle))/36e5>30?` · <span class="stale">surge run is ${Math.round((now-Date.parse(DATA.surge.cycle))/36e5)} h old</span>`:"");
+    +(DATA.surge?.cycle&&(now-Date.parse(DATA.surge.cycle))/36e5>30?` · <span class="stale">surge run is ${Math.round((now-Date.parse(DATA.surge.cycle))/36e5)} h old</span>`:"")
+    +((h=>h>8?` · <span class="stale">tide gauge readings are ${Math.round(h)} h old</span>`:"")((now-Date.parse(DATA.tide.obs.at(-1)?.t))/36e5));
   gust();
 
   // An incomplete week is never presented as a favorable forecast, and never hides an unfavorable one.
